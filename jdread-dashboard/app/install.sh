@@ -17,7 +17,17 @@ export MSYS_NO_PATHCONV=1   # 不然 git-bash 会把 /data/... 换算成 Windows
 focus() { "$ADB" shell dumpsys window windows 2>/dev/null | grep -m1 mCurrentFocus; }
 installed() { "$ADB" shell pm list packages 2>/dev/null | grep -q com.muse.inkdash; }
 
-# 唤醒 + 插电常亮：保证点击能注入
+# 唤醒 + 插电常亮：保证点击能注入。装完按 trap 还原，否则屏幕插电时再也不灭。
+STAYON="$("$ADB" shell settings get global stay_on_while_plugged_in 2>/dev/null | tr -d '\r')"
+[ -n "$STAYON" ] && [ "$STAYON" != "null" ] || STAYON=""
+restore_stayon() {
+  if [ -z "$STAYON" ]; then
+    "$ADB" shell settings delete global stay_on_while_plugged_in >/dev/null 2>&1
+  else
+    "$ADB" shell settings put global stay_on_while_plugged_in "$STAYON" >/dev/null 2>&1
+  fi
+}
+trap restore_stayon EXIT
 "$ADB" shell svc power stayon true >/dev/null
 "$ADB" shell input keyevent 224 >/dev/null
 sleep 1
