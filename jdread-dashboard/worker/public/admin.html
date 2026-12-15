@@ -1,0 +1,1211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JDRead1 墨水屏 · 配置后台</title>
+<style>
+:root{--ink:#111;--pap:#fff;--bg:#e9e7e2;--line:#111;--bad:#c0392b;--ok:#1e7d34}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#111;font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+header{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff;padding:9px 14px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header b{font-size:15px;letter-spacing:1px}
+header input{background:#2a2a2a;color:#fff;border:1px solid #555;padding:5px 7px;width:170px;font:12px ui-monospace,monospace}
+button{background:#fff;border:1px solid var(--ink);padding:5px 10px;cursor:pointer;font:13px inherit}
+button:hover{background:var(--ink);color:#fff}
+button.pri{background:var(--ink);color:#fff}
+button.pri:hover{background:#333}
+/* "保存并刷新"权重最高：白描边+加粗；表单一旦有改动就变红脉冲，存好才复位 */
+#btnSave{background:var(--ink);color:#fff;font-weight:700;padding:6px 16px;border:2px solid #fff}
+#btnSave:hover{background:#333}
+#btnSave.warn{background:var(--bad);border-color:#ffd23a;animation:savepulse 1.2s infinite}
+@keyframes savepulse{0%,100%{box-shadow:0 0 0 0 rgba(255,210,58,.85)}50%{box-shadow:0 0 0 8px rgba(255,210,58,0)}}
+main{display:flex;gap:14px;padding:14px;align-items:flex-start;flex-wrap:wrap}
+form{flex:1 1 420px;min-width:340px;max-width:640px}
+.card{background:#fff;border:1px solid #bbb;margin-bottom:12px}
+.card>h3{margin:0;padding:8px 11px;background:var(--ink);color:#fff;font-size:13px;letter-spacing:2px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.card>h3 .t{flex:0 0 auto}
+.card>h3 small{font-weight:400;opacity:.75;letter-spacing:0;text-align:right;line-height:1.4;min-width:0}
+.card>.bd{padding:10px 11px}
+.fld{display:flex;gap:8px;align-items:center;margin:5px 0;flex-wrap:wrap}
+.fld>label{flex:0 0 108px;font-size:13px;color:#444}
+.fld input[type=text],.fld input[type=number],.fld select,.fld textarea{flex:1 1 160px;border:1px solid #999;padding:4px 6px;font:13px inherit;background:#fff}
+.fld textarea{font:12px ui-monospace,monospace;min-height:52px;width:100%}
+.fld input[type=number]{width:78px;flex:0 0 78px}
+.row{border:1px solid #ccc;padding:7px;margin:7px 0;background:#fafafa}
+.row.on{border-color:var(--ink)}
+.row .hd{display:flex;gap:7px;align-items:center;margin-bottom:5px;flex-wrap:wrap}
+.row .hd input[type=text]{border:1px solid #999;padding:3px 5px;font:13px inherit}
+.mini{font-size:11px;color:#666;line-height:1.5;margin:5px 0}
+.del{margin-left:auto;color:var(--bad);border:1px solid var(--bad);background:#fff;padding:2px 7px;cursor:pointer;font-size:12px}
+.chk{display:inline-flex;gap:4px;align-items:center;font-size:13px;margin-right:10px}
+/* 额度"探测路径"的结果表：摊平的叶子路径一行一条，右侧五个字按钮直接填进对应输入框 */
+.probe{margin:6px 0 2px;border:1px dashed #999;background:#fff;padding:6px}
+.pleaves{max-height:240px;overflow:auto;margin-top:4px}
+.pv{display:flex;gap:6px;align-items:center;font:12px ui-monospace,monospace;border-bottom:1px solid #eee;padding:2px 0}
+.pv .pp{flex:1 1 auto;word-break:break-all}
+.pv .pl{flex:0 0 118px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv .pt{font-size:11px;padding:1px 5px}
+.pv.no{color:#b00;background:#fff2f2}
+#stage{flex:0 0 auto;background:#6a6a70;padding:10px;border-radius:4px;overflow:auto;position:sticky;top:56px}
+#screen{width:1072px;height:1448px;background:var(--pap);color:var(--ink);position:relative;transform-origin:0 0;overflow:hidden;
+font-family:"Noto Sans CJK SC","Microsoft YaHei",sans-serif;background-image:radial-gradient(rgba(0,0,0,.06) .5px,transparent .55px);background-size:2px 2px}
+#screen .b{position:absolute;left:0;padding:8px 20px;border-bottom:3px solid var(--ink)}
+#screen .sect{font-size:19px;font-weight:700;letter-spacing:3px;background:var(--ink);color:var(--pap);padding:3px 11px;margin:-8px -20px 7px;display:flex;justify-content:space-between}
+#screen .sect em{font-style:normal;font-size:16px;font-weight:400;opacity:.85;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr{display:flex;align-items:center;gap:20px}
+.hdr .clk{font-size:92px;font-weight:700;line-height:.9;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+.hdr .dt{border-left:3px solid var(--ink);padding-left:13px}
+.hdr .dt small{display:block;font-size:17px;font-weight:400;opacity:.8;line-height:1.35}
+.hdr .dt b{display:block;font-size:25px;font-weight:700;line-height:1.3}
+.hdr .wx{flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;gap:10px}
+.hdr .wx .ic{font-size:92px;line-height:1;font-family:"Segoe UI Symbol","Noto Sans CJK SC",sans-serif}
+.hdr .wx b{font-size:50px;font-weight:700;line-height:1}
+.hdr .wx .tx{min-width:0;text-align:left}
+.hdr .wx i{font-style:normal;font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr .bt2{text-align:right;width:150px;font-size:16px}
+.hdr .bt2 b{font-size:28px}
+/* 与设备端 flapRow 同一套列宽字号：预览所见即屏幕所得 */
+.flap{display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--ink)}
+.flap:last-child{border-bottom:0}
+.flap .nm{width:176px;font-size:24px;font-weight:700;white-space:nowrap;overflow:hidden}
+.flap .pc{width:84px;font-size:28px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.flap .bar{flex:1;height:14px;border:2px solid var(--ink);position:relative;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.1) 9px 10px)}
+.flap .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+.flap .qty{width:132px;font-size:18px;text-align:right}
+.flap .rst{width:118px;font-size:16px;text-align:right;opacity:.85}
+.flap.low .nm,.flap.low .pc{background:var(--ink);color:var(--pap)}
+.flap.err .nm{opacity:.45;text-decoration:underline wavy var(--bad)}
+.nw{display:flex;gap:10px;align-items:flex-start;padding:4px 0;border-bottom:1px solid rgba(0,0,0,.18);overflow:hidden}
+.nwl{margin:0 -20px -8px;padding:0 20px}
+.nw .no{width:32px;font-size:28px;font-weight:700}
+.nw .tg{flex:0 0 auto;font-size:14px;border:2px solid var(--ink);padding:0 6px;margin-top:5px;font-weight:700}
+/* 设备端 newsRow 只按 band.lines 折行、超出用省略号；预览不裁会让第二行溢到下一行新闻上 */
+.nw .tt{flex:1;font-size:28px;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+.nw .src{flex:0 0 auto;font-size:15px;opacity:.7;margin-top:6px}
+/* 诗词带不再用 flex 近似：设备端 Painter 会把两句诗按字宽折行、字号从 76 往下两档两档降，
+   预览里也照同一套算法用 canvas 量字宽，然后绝对定位画出来。见 poemPrev()。 */
+/* 印章改成白文（黑底白字）：16 级灰度下 #a33 只会变成一块说不清的灰，反白才像印 */
+.mid{display:flex;gap:12px;height:100%}
+.mid .c{flex:1;min-width:0;position:relative;height:100%}
+/* 设备端把年度进度钉在列底 74px 区块里，倒计时行向上让位；预览用流式排版会顶出带框 */
+.mid .yr{position:absolute;left:0;right:0;bottom:0}
+.mid .yr .h{font-size:15px;margin-bottom:2px}
+.mid .yr .pbar{margin:2px 0 1px}
+.mid .yr .mini{margin:0;line-height:1.3}
+.mid .c.qr{flex:0 0 150px;text-align:center}
+.mid .h{font-size:16px;font-weight:700;letter-spacing:2px;border-bottom:2px solid var(--ink);margin-bottom:4px}
+.mid .ln{display:flex;justify-content:space-between;font-size:17px;padding:2px 0;border-bottom:1px dotted rgba(0,0,0,.4)}
+.mid .ln b{font-size:22px;line-height:1.2}
+.ttt{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink);width:120px;height:120px;margin-top:4px}
+.ttt i{border-right:1px solid rgba(0,0,0,.35);border-bottom:1px solid rgba(0,0,0,.35);font-style:normal;font-size:40px;line-height:1;display:flex;align-items:center;justify-content:center}
+.hbt{display:flex;align-items:center;gap:5px;font-size:16px;padding:4px 0;border-bottom:1px dotted rgba(0,0,0,.4)}
+.hbt span{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
+.hbt u{text-decoration:none;width:11px;height:11px;border:1px solid rgba(0,0,0,.5);display:inline-block}
+.hbt u.on{background:var(--ink);border-color:var(--ink)}
+.hbt b{font-size:13px}
+.pbar{height:16px;border:2px solid var(--ink);margin:5px 0 3px;position:relative}
+.pbar i{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(45deg,var(--ink) 0 3px,transparent 3px 6px)}
+.lts{display:flex;gap:11px;height:100%}
+/* 与设备端 lights() 对齐：标题 18px，正文 15px/17px，行格在框内垂直排 */
+.lt{flex:1;border:2px solid var(--ink);padding:4px 8px 1px;font-size:15px;line-height:17px;overflow:hidden}
+.lt b{display:block;font-size:17px;line-height:18px;letter-spacing:1px;border-bottom:1px solid var(--ink);margin-bottom:2px}
+.st{position:absolute;left:0;display:flex;align-items:center;gap:14px;font-size:14px;padding:0 20px;background:var(--ink);color:var(--pap)}
+.msg{padding:10px;border:1px solid #999;background:#fff;font-size:12px;max-height:230px;overflow:auto;font-family:ui-monospace,monospace;white-space:pre-wrap;word-break:break-all}
+.bad{color:var(--bad)}.good{color:var(--ok)}
+.lock{border:2px dashed #999;padding:9px;text-align:center}
+#toast{position:fixed;right:14px;bottom:14px;background:var(--ink);color:#fff;padding:10px 14px;font-size:13px;opacity:0;transition:.3s;z-index:40;max-width:340px}
+</style>
+</head>
+<body>
+<header>
+  <b>JDRead1 墨水屏配置后台</b>
+  <input type="password" id="token" placeholder="ADMIN_TOKEN" autocomplete="off">
+  <button id="btnLoad">读取配置</button>
+  <button id="btnPrev" class="pri">预览 →</button>
+  <button id="btnSave">保存并刷新</button>
+  <button id="btnProbe">复验数据源</button>
+  <button id="btnLog">同步日志</button>
+  <span class="mini" id="hashInfo">未加载</span>
+</header>
+<main>
+  <form id="form" onsubmit="return false"></form>
+  <div>
+    <div id="stage"><div id="screen"></div></div>
+    <div class="mini" style="margin-top:6px">
+      预览按 <b>1072×1448 真实像素</b> 渲染，坐标直接来自 screen.json 的 band rect —— 与设备端读同一份数据。
+      <button id="btn11">1:1</button><button id="btnFit">适应</button>
+    </div>
+    <div class="msg" id="out">操作结果会显示在这里。</div>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+var CFG = null, SCREEN = null, SCALE = 0.6;
+var $ = function (s) { return document.querySelector(s); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var toastTimer = null;
+function toast(m, bad) {
+  var t = $('#toast');
+  if (!t) return;
+  t.textContent = m; t.style.opacity = 1; t.style.background = bad ? '#c0392b' : '#111';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.style.opacity = 0; }, 3200);
+}
+// 页面脚本一旦有未捕获异常，原先只会"点了没反应"；这里至少把它说出来，避免把崩溃误判成卡死
+var errShown = false;
+function showPageError(m) {
+  if (errShown) return;
+  errShown = true;
+  toast('页面脚本出错：' + (m || '未知错误'), true);
+}
+window.addEventListener('error', function (e) { showPageError(e && (e.message || e.error)); });
+window.addEventListener('unhandledrejection', function (e) {
+  var r = e && e.reason;
+  showPageError(r && (r.message || r));
+});
+
+/* 未保存改动标记：任何表单编辑/结构性增删都会点亮"保存并刷新"，存好才熄灭 */
+var DIRTY = false;
+function markDirty() {
+  if (DIRTY) return; DIRTY = true;
+  var b = $('#btnSave'); b.classList.add('warn'); b.textContent = '● 有未保存修改，点这里生效';
+}
+function markClean() {
+  DIRTY = false;
+  var b = $('#btnSave'); b.classList.remove('warn'); b.textContent = '保存并刷新';
+}
+window.onbeforeunload = function () { if (DIRTY) return '有未保存的配置修改（图片上传不受此影响，即时生效）。'; };
+function log(html) { $('#out').innerHTML = html; }
+
+function token() { var t = $('#token').value.trim(); if (!t) { var u = new URL(location.href).searchParams.get('t'); t = u || ''; } return t; }
+function api(path, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({ 'content-type': 'application/json', 'x-admin-token': token() }, opts.headers || {});
+  return fetch(path, opts).then(function (r) {
+    return r.text().then(function (txt) {
+      if (!r.ok) throw new Error(r.status + ' ' + txt.slice(0, 160));
+      return txt.charAt(0) === '{' || txt.charAt(0) === '[' ? JSON.parse(txt) : txt;
+    });
+  });
+}
+
+
+/* 下载走带 token 的 fetch 再转 blob：不在 URL 上留口令，文件名以后端
+   Content-Disposition 为准（完整备份带时间戳）。 */
+function downloadApi(path, fallback) {
+  fetch(path, { headers: { 'x-admin-token': token() } }).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + ' ' + t.slice(0, 160)); });
+    var cd = r.headers.get('content-disposition') || '';
+    var m = /filename="([^"]+)"/.exec(cd);
+    return r.blob().then(function (b) {
+      var a = document.createElement('a');
+      var href = URL.createObjectURL(b);
+      a.href = href;
+      a.download = m ? m[1] : (fallback || 'download');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(href); }, 1500);
+      toast('已开始下载 ' + a.download);
+    });
+  }).catch(function (e) { toast('下载失败：' + e.message, true); });
+}
+
+/* ---------------- 表单 ---------------- */
+function field(label, input) { var d = document.createElement('div'); d.className = 'fld'; d.innerHTML = '<label>' + esc(label) + '</label>'; d.appendChild(input); return d; }
+function mini(t) { var d = document.createElement('div'); d.className = 'mini'; d.textContent = t; return d; }
+function inp(type, val, ph) { var i = document.createElement('input'); i.type = type; if (val != null) i.value = val; if (ph) i.placeholder = ph; return i; }
+/* 表单里的按钮默认是 submit，点一下会触发全表单校验（纬度 31.x 会被 step=1 判非法）。一律显式 type=button。 */
+function mkBtn() { var b = document.createElement('button'); b.type = 'button'; return b; }
+function sel(opts, val) { var s = document.createElement('select'); opts.forEach(function (o) { var e = document.createElement('option'); e.value = o[0]; e.textContent = o[1]; if (String(o[0]) === String(val)) e.selected = true; s.appendChild(e); }); return s; }
+function sec(title, hint) { var c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<h3><span class="t">' + esc(title) + '</span>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</h3><div class="bd"></div>'; return c; }
+function bind(el, path, cast) {
+  var keys = path.split('.');
+  el.onchange = function () {
+    var v = el.type === 'checkbox' ? el.checked : (el.tagName === 'SELECT' ? el.value : el.value);
+    if (cast) v = cast(v);
+    var o = CFG, k;
+    for (var i = 0; i < keys.length - 1; i++) { k = keys[i]; o = o[k] = o[k] || {}; }
+    o[keys[keys.length - 1]] = v;
+  };
+  return el;
+}
+function num(v) { return Number(v) || 0; }
+
+/* 探测结果表。默认只列数字行：已用/总量/剩余 三格只认能 parseFloat 的值，
+   一屏 JSON 摊平常有上百条，全列出来等于没列。 */
+function renderProbe(box, p, fill) {
+  box.innerHTML = '';
+  p = p || {};
+  var leaves = Array.isArray(p.leaves) ? p.leaves : [];
+  var st = document.createElement('div'); st.className = 'mini';
+  st.textContent = (p.ok ? '通了 · ' : '失败：' + (p.error || '未知') + ' · ') + (p.ms || 0) + 'ms · '
+    + (p.bytes || 0) + 'B · ' + (p.contentType || '无 content-type') + ' · 摊出 ' + leaves.length + ' 条'
+    + (p.cut ? '（已截断，接口太大，往下翻原文看剩下的）' : '');
+  box.appendChild(st);
+  if (!p.ok) {
+    if (p.preview) box.appendChild(mini('响应开头：' + String(p.preview).slice(0, 240)));
+    return;
+  }
+  var bar = document.createElement('div');
+  var lb = document.createElement('label'); lb.className = 'chk';
+  var only = document.createElement('input'); only.type = 'checkbox'; only.checked = true;
+  lb.appendChild(only); lb.appendChild(document.createTextNode('只看数字'));
+  bar.appendChild(lb);
+  bar.appendChild(mini('点右侧一个字把路径填进对应格子：用=已用 总=总量 余=剩余 单=单位 置=重置'));
+  box.appendChild(bar);
+  var list = document.createElement('div'); list.className = 'pleaves'; box.appendChild(list);
+  var T = [['usedPath', '用'], ['totalPath', '总'], ['remainPath', '余'], ['unitPath', '单'], ['resetAtPath', '置']];
+  function draw() {
+    list.innerHTML = '';
+    var rows = leaves.filter(function (l) { return only.checked ? l.isNum : true; });
+    if (!rows.length) { list.appendChild(mini('没有数字型字段。取消"只看数字"看全部。')); return; }
+    rows.forEach(function (l) {
+      var d = document.createElement('div'); d.className = 'pv' + (l.bad ? ' no' : '');
+      var a = document.createElement('span'); a.className = 'pp';
+      a.textContent = l.path + (l.bad ? '（键名带点或空格，这条路填了也读不回来）' : '');
+      var b = document.createElement('span'); b.className = 'pl'; b.textContent = l.value; b.title = l.value;
+      d.appendChild(a); d.appendChild(b);
+      T.forEach(function (t) {
+        var btn = mkBtn(); btn.className = 'pt'; btn.textContent = t[1];
+        btn.title = t[0]; btn.disabled = !!l.bad;
+        btn.onclick = function () { fill(t[0], l.path); a.style.background = '#d9f0d9'; };
+        d.appendChild(btn);
+      });
+      list.appendChild(d);
+    });
+  }
+  only.onchange = draw; draw();
+}
+
+function buildForm() {
+  if (!CFG || typeof CFG !== 'object') return;
+  // 旧版本 KV / 手工改坏的配置可能缺字段：先补齐再渲染，宁可显示默认值也不要整页构建到一半抛异常
+  ['location', 'refresh', 'lock', 'qr', 'poem', 'douban', 'cloud'].forEach(function (k) {
+    if (!CFG[k] || typeof CFG[k] !== 'object' || Array.isArray(CFG[k])) CFG[k] = {};
+  });
+  ['quota', 'sources', 'countdowns', 'habits', 'bands'].forEach(function (k) {
+    if (!Array.isArray(CFG[k])) CFG[k] = [];
+  });
+  var f = $('#form'); f.innerHTML = '';
+
+  var g1 = sec('位置与刷新', '设备只按这里的时间表动');
+  var latInp = inp('number', CFG.location.lat); latInp.step = 'any'; latInp.min = -90; latInp.max = 90;
+  var lonInp = inp('number', CFG.location.lon); lonInp.step = 'any'; lonInp.min = -180; lonInp.max = 180;
+  g1.querySelector('.bd').appendChild(field('城市名', bind(inp('text', CFG.location.name), 'location.name')));
+  g1.querySelector('.bd').appendChild(field('纬度', bind(latInp, 'location.lat', num)));
+  g1.querySelector('.bd').appendChild(field('经度', bind(lonInp, 'location.lon', num)));
+  g1.querySelector('.bd').appendChild(field('设备轮询秒', bind(inp('number', CFG.refresh.pollSec), 'refresh.pollSec', num)));
+  var ms = sel([['AU', 'AU 自动波形'], ['DU', 'DU 双色最快'], ['GC16', 'GC16 16灰度整刷'], ['REAGL', 'REAGL 局刷低残影'], ['REGION', 'REGION 脏矩形']], CFG.refresh.mode);
+  g1.querySelector('.bd').appendChild(field('刷新模式', bind(ms, 'refresh.mode')));
+  g1.querySelector('.bd').appendChild(field('整刷时刻', bind(inp('text', (CFG.refresh.fullAt || []).join(',')), 'refresh.fullAtStr')));
+  f.appendChild(g1);
+
+  var g2 = sec('额度轮播池', '屏上最多 ' + CFG.quotaVisible + ' 行，勾满自动按时间翻转');
+  var b2 = g2.querySelector('.bd');
+  b2.appendChild(field('屏上行数', bind(inp('number', CFG.quotaVisible), 'quotaVisible', num)));
+  b2.appendChild(field('翻转间隔分', bind(inp('number', CFG.quotaRotateEveryMin), 'quotaRotateEveryMin', num)));
+  CFG.quota.forEach(function (q, idx) {
+    var r = document.createElement('div'); r.className = 'row' + (q.on ? ' on' : '');
+    var hd = document.createElement('div'); hd.className = 'hd';
+    var cb = inp('checkbox', null); cb.checked = q.on; cb.onchange = function () { q.on = cb.checked; r.className = 'row' + (q.on ? ' on' : ''); };
+    var nm = inp('text', q.name); nm.style.flex = '1'; nm.onchange = function () { q.name = nm.value; };
+    var tp = sel([['demo', 'demo 合成'], ['manual', 'manual 手填'], ['json', 'json 通用抓取']], q.type); tp.onchange = function () { q.type = tp.value; buildForm(); };
+    var del = mkBtn(); del.className = 'del'; del.textContent = '删除'; del.onclick = function () { CFG.quota.splice(idx, 1); buildForm(); };
+    hd.appendChild(cb); hd.appendChild(nm); hd.appendChild(tp); hd.appendChild(del); r.appendChild(hd);
+    var P = 'quota.' + idx + '.';
+    if (q.type === 'demo') {
+      r.appendChild(field('单位', bind(inp('text', q.unit), P + 'unit')));
+      r.appendChild(field('总额度', bind(inp('number', q.total), P + 'total', num)));
+      r.appendChild(field('重置说明', bind(inp('text', q.resetAt), P + 'resetAt')));
+      r.appendChild(mini('demo 的已用量是按"服务 id + 当天"算出来的随机数，只用来演示航班板翻转和低额度反白，不是真实用量。'));
+    } else if (q.type === 'manual') {
+      r.appendChild(field('单位', bind(inp('text', q.unit), P + 'unit')));
+      r.appendChild(field('已用', bind(inp('number', q.used), P + 'used', num)));
+      r.appendChild(field('总额度', bind(inp('number', q.total), P + 'total', num)));
+      r.appendChild(field('重置说明', bind(inp('text', q.resetAt), P + 'resetAt')));
+      r.appendChild(mini('接口只能靠会过期的 Cookie、或者压根没有用量接口时用这个：屏上就是你写的这个固定数，不会自己动。'));
+    } else {
+      var iUrl = bind(inp('text', q.url), P + 'url');
+      var iUsed = bind(inp('text', q.usedPath), P + 'usedPath');
+      var iTotal = bind(inp('text', q.totalPath), P + 'totalPath');
+      var iRemain = bind(inp('text', q.remainPath), P + 'remainPath');
+      var iUnit = bind(inp('text', q.unitPath), P + 'unitPath');
+      var iReset = bind(inp('text', q.resetAtPath), P + 'resetAtPath');
+      var iTo = bind(inp('number', q.timeoutMs || 7000), P + 'timeoutMs', num);
+      r.appendChild(field('URL', iUrl));
+      r.appendChild(field('已用路径', iUsed));
+      r.appendChild(field('总量路径', iTotal));
+      r.appendChild(field('剩余路径', iRemain));
+      r.appendChild(field('单位路径', iUnit));
+      r.appendChild(field('重置路径', iReset));
+      r.appendChild(field('超时ms', iTo));
+      var ta = document.createElement('textarea');
+      ta.value = JSON.stringify(q.headers || {}, null, 0);
+      ta.onchange = function () { try { q.headers = JSON.parse(ta.value || '{}'); } catch (e) { toast('headers 不是合法 JSON', true); } };
+      r.appendChild(field('Headers', ta));
+      r.appendChild(mini('路径就是点号逐层下钻，数组写下标（data.items.0.used）；不支持通配和过滤。'
+        + '三格数字填两条就够：有总量+剩余会自动算已用。URL 与 Header 支持 {{date}} {{year}} {{mmdd}} {{ts}}。'
+        + 'token 存 KV 是明文，别填主账号凭证。'));
+      var btnP = mkBtn(); btnP.textContent = '探测路径';
+      var btnT = mkBtn(); btnT.textContent = '试抓一次';
+      var box = document.createElement('div'); box.className = 'probe'; box.style.display = 'none';
+      var act = document.createElement('div'); act.className = 'fld';
+      act.appendChild(btnP); act.appendChild(btnT); act.appendChild(box);
+      r.appendChild(act);
+      var fill = function (k, path) {
+        var m = { usedPath: iUsed, totalPath: iTotal, remainPath: iRemain, unitPath: iUnit, resetAtPath: iReset }[k];
+        if (!m) return;
+        m.value = path; q[k] = path;
+        toast('已填入 ' + k);
+      };
+      var draft = function () {
+        var h;
+        try { h = JSON.parse(ta.value || '{}'); } catch (e) { toast('Headers 不是合法 JSON', true); return null; }
+        return {
+          id: q.id, name: nm.value, type: 'json', on: true, headers: h,
+          url: iUrl.value, usedPath: iUsed.value, totalPath: iTotal.value, remainPath: iRemain.value,
+          unitPath: iUnit.value, resetAtPath: iReset.value, timeoutMs: Number(iTo.value) || 7000
+        };
+      };
+      btnP.onclick = function () {
+        var d = draft(); if (!d) return;
+        if (!d.url) { toast('先填 URL', true); return; }
+        box.style.display = ''; box.innerHTML = '<div class="mini">探测中…（从服务器发，跟你浏览器里的登录态无关）</div>';
+        api('/api/quota/probe', { method: 'POST', body: JSON.stringify({ url: d.url, headers: d.headers, timeoutMs: d.timeoutMs }) })
+          .then(function (p) { renderProbe(box, p, fill); })
+          .catch(function (e) { box.innerHTML = '<div class="mini">探测请求本身失败：' + esc(e.message) + '</div>'; });
+      };
+      btnT.onclick = function () {
+        var d = draft(); if (!d) return;
+        box.style.display = ''; box.innerHTML = '<div class="mini">试抓中…</div>';
+        api('/api/providers/test', { method: 'POST', body: JSON.stringify(d) })
+          .then(function (o) {
+            var w = o.row;
+            box.innerHTML = '';
+            box.appendChild(mini(w.err ? '抓失败：' + w.err + (w.stale ? '（屏上暂时沿用上次的旧值）' : '')
+              : w.name + '　已用 ' + w.used + ' / 总 ' + w.total + ' → 剩 ' + w.left + '（' + w.pct + '%）'
+                + (w.unit ? ' ' + w.unit : '') + (w.resetAt ? '　重置 ' + w.resetAt : '')));
+          })
+          .catch(function (e) { box.innerHTML = '<div class="mini">试抓请求失败：' + esc(e.message) + '</div>'; });
+      };
+    }
+    b2.appendChild(r);
+  });
+  var add = mkBtn(); add.textContent = '+ 添加服务';
+  // id 用时间尾巴而不是"第几个"：删过一条再加，svc+长度会跟留下来的撞号，
+  // 撞了号以后 byId 索引会互相盖掉，屏上两行显示同一份数。
+  add.onclick = function () {
+    CFG.quota.push({
+      id: 'svc' + Date.now().toString(36).slice(-6), name: '新服务', type: 'json', on: true,
+      url: '', usedPath: '', totalPath: '', remainPath: '', unitPath: '', resetAtPath: '',
+      headers: {}, timeoutMs: 7000
+    });
+    buildForm();
+  };
+  b2.appendChild(add);
+  f.appendChild(g2);
+
+  var g3 = sec('新闻源 RSS', '每源最多取 ' + CFG.newsPerSource + ' 条，按时间倒序合并去重');
+  var b3 = g3.querySelector('.bd');
+  CFG.sources.forEach(function (s, idx) {
+    var r = document.createElement('div'); r.className = 'row on';
+    r.innerHTML = '<div class="hd"><input type="text" value="' + esc(s.name) + '" style="flex:0 0 90px"><input type="text" value="' + esc(s.url) + '" style="flex:1"><button type="button" class="del">×</button></div>';
+    var ins = r.querySelectorAll('input');
+    ins[0].onchange = function () { s.name = ins[0].value; };
+    ins[1].onchange = function () { s.url = ins[1].value; };
+    r.querySelector('.del').onclick = function () { CFG.sources.splice(idx, 1); buildForm(); };
+    b3.appendChild(r);
+  });
+  var add2 = mkBtn(); add2.textContent = '+ 添加源';
+  add2.onclick = function () { CFG.sources.push({ name: '新源', url: 'https://' }); buildForm(); };
+  b3.appendChild(add2);
+  b3.appendChild(field('显示条数', bind(inp('number', CFG.newsCount), 'newsCount', num)));
+  b3.appendChild(field('每源上限', bind(inp('number', CFG.newsPerSource), 'newsPerSource', num)));
+  var lbD = document.createElement('label'); lbD.className = 'chk';
+  var cbD = inp('checkbox'); cbD.checked = CFG.douban.on !== false;
+  cbD.onchange = function () { CFG.douban.on = cbD.checked; };
+  lbD.appendChild(cbD); lbD.appendChild(document.createTextNode('豆瓣热评（占新闻带末尾几行，片名当标签）'));
+  b3.appendChild(lbD);
+  b3.appendChild(field('热评行数', bind(inp('number', CFG.douban.rows), 'douban.rows', num)));
+  b3.appendChild(field('最少赞数', bind(inp('number', CFG.douban.minVote), 'douban.minVote', num)));
+  b3.appendChild(field('最长字数', bind(inp('number', CFG.douban.maxChars), 'douban.maxChars', num)));
+  b3.appendChild(mini('抓的是热门/热映影片的高赞短评，不是影评标题；emoji 和 #话题标签# 在服务端剥掉（4.4 的字体画不出来）。'
+    + '一天只打一次豆瓣，当天已有就沿用。片单被限流时这几行会空出来，新闻自动补上，版面不会塌。'));
+  f.appendChild(g3);
+
+  var g4 = sec('版面开关', '关掉某块，其余块会自动吃掉空出来的高度');
+  var b4 = g4.querySelector('.bd');
+  [['quota', '额度看板'], ['news', '新闻列表'], ['poem', '诗词/宜忌'], ['mid', '倒计时/打卡/棋'], ['foot', '底部状态灯']].forEach(function (p) {
+    var lb = document.createElement('label'); lb.className = 'chk';
+    var cb = inp('checkbox'); cb.checked = CFG.bands.indexOf(p[0]) >= 0;
+    cb.onchange = function () {
+      var i = CFG.bands.indexOf(p[0]);
+      if (cb.checked && i < 0) CFG.bands.push(p[0]);
+      if (!cb.checked && i >= 0) CFG.bands.splice(i, 1);
+    };
+    lb.appendChild(cb); lb.appendChild(document.createTextNode(p[1])); b4.appendChild(lb);
+  });
+  // 勾选状态和"屏上到底有没有这块"是两件事：池子里一个服务都没启用时，服务端不出这个带，
+  // 省下的高度自动归新闻。这里说清楚，免得看着勾还亮着以为没生效。
+  if (!CFG.quota.some(function (q) { return q.on; })) {
+    b4.appendChild(mini('「额度轮播池」里没有启用的服务：额度看板会自动隐藏在屏上，高度归新闻列表（勾选状态保留，启用任一服务后自动回来）。'));
+  }
+  b4.appendChild(field('轮换候选句数', bind(inp('number', CFG.poem.picks), 'poem.picks', num)));
+  f.appendChild(g4);
+
+  var g5 = sec('倒计时 / 打卡 / 二维码');
+  var b5 = g5.querySelector('.bd');
+  CFG.countdowns.forEach(function (c, idx) {
+    var r = document.createElement('div'); r.className = 'row on';
+    r.innerHTML = '<div class="hd"><input type="text" value="' + esc(c.label) + '" style="flex:0 0 90px"><input type="text" value="' + esc(c.date) + '" style="flex:1" placeholder="YYYY-MM-DD"><button type="button" class="del">×</button></div>';
+    var ins = r.querySelectorAll('input');
+    ins[0].onchange = function () { c.label = ins[0].value; };
+    ins[1].onchange = function () { c.date = ins[1].value; };
+    r.querySelector('.del').onclick = function () { CFG.countdowns.splice(idx, 1); buildForm(); };
+    b5.appendChild(r);
+  });
+  var add3 = mkBtn(); add3.textContent = '+ 添加倒计时';
+  add3.onclick = function () { CFG.countdowns.push({ label: '事件', date: '2027-01-01' }); buildForm(); };
+  b5.appendChild(add3);
+  // 打卡只定义项目，勾不勾在设备本地；最多 4 项，再多触屏热区就点不准了
+  (CFG.habits || []).forEach(function (h, idx) {
+    var r = document.createElement('div'); r.className = 'row on';
+    r.innerHTML = '<div class="hd"><input type="text" value="' + esc(h.name) + '" style="flex:0 0 90px" maxlength="4"><input type="text" value="' + esc(h.id) + '" style="flex:1" placeholder="稳定 id，改名不影响历史"><button type="button" class="del">×</button></div>';
+    var ins = r.querySelectorAll('input');
+    ins[0].onchange = function () { h.name = ins[0].value.slice(0, 4); };
+    ins[1].onchange = function () { h.id = ins[1].value.trim().slice(0, 16); };
+    r.querySelector('.del').onclick = function () { CFG.habits.splice(idx, 1); buildForm(); };
+    b5.appendChild(r);
+  });
+  var add4 = mkBtn(); add4.textContent = '+ 添加打卡项';
+  add4.onclick = function () {
+    CFG.habits = CFG.habits || [];
+    if (CFG.habits.length >= 4) { toast('打卡一列最多 4 项', true); return; }
+    CFG.habits.push({ id: 'h' + Date.now().toString(36), name: '新项' });
+    buildForm();
+  };
+  b5.appendChild(add4);
+  b5.appendChild(field('显示二维码', bind(inp('checkbox', null), 'qr.on'))).querySelector('input').checked = !!CFG.qr.on;
+  b5.appendChild(field('二维码内容(留空=自动)', bind(inp('text', CFG.qr.url), 'qr.url')));
+  b5.appendChild(field('后台固定域名(可选)', bind(inp('text', CFG.qr.publicBase), 'qr.publicBase')));
+  b5.appendChild(document.createElement('div')).className = 'mini';
+  b5.lastChild.textContent = '两处都留空时，扫码地址取最近一次拉到 screen.json 的那个 origin：设备连内网调试机就扫内网，连 workers.dev 就扫线上。';
+  f.appendChild(g5);
+
+  var g6 = sec('空闲 → 单向历', '无操作超时自动切页');
+  var b6 = g6.querySelector('.bd');
+  b6.appendChild(mini('无操作超时后切到单向历页，触摸任意处回大屏。电源键不参与切页：短按只做灭屏/亮屏，灭屏画面见下方「熄屏推送图」。'));
+  b6.appendChild(field('图片模板', bind(inp('text', CFG.lock.calendarTmpl), 'lock.calendarTmpl')));
+  b6.appendChild(field('无操作多少秒后切页', bind(inp('number', CFG.lock.idleSec), 'lock.idleSec', num)));
+  b6.appendChild(field('服务端预探测', bind(inp('checkbox', null), 'lock.probe'))).querySelector('input').checked = !!CFG.lock.probe;
+  b6.appendChild(field('设备走 worker 代理取图', bind(inp('checkbox', null), 'lock.viaProxy'))).querySelector('input').checked = !!CFG.lock.viaProxy;
+  b6.appendChild(field('连败几次换彩蛋', bind(inp('number', CFG.lock.eggAfterFails), 'lock.eggAfterFails', num)));
+  var dm = sel([['fs', 'Floyd–Steinberg（过渡最顺）'], ['atkinson', 'Atkinson（黑白更硬、平色更干净）'], ['off', '关闭（渐变会断成色带）']], CFG.lock.dither);
+  b6.appendChild(field('设备端抖动（单向历 + 熄屏图 + 关机图）', bind(dm, 'lock.dither')));
+  b6.appendChild(field('节假日接口(可选)', bind(inp('text', CFG.holidayApi), 'holidayApi')));
+  b6.appendChild(document.createElement('div')).className = 'mini';
+  b6.lastChild.textContent = '模板变量 {{year}} {{mmdd}} {{date}}；秒数 0 = 不自动切页。设备默认由 /card.jpg 代取并缓存单向历；节假日接口留空 = 只显示公历节日与实算节气。抖动档在设备端把单向历、熄屏推送图和关机画面都缩成 16 级灰。改这一档不会让大屏重画一帧，但会让设备重跑一遍熄屏图整批（实测 7 张约 40 秒、关机画面单张约 6 秒，只在你改档那一轮发生），不必重新上传。关闭档仍会归到最近的 16 级，只是不扩散误差——渐变会断成色带。';
+  // 源站会把前一天的图复制进今天的槽位（2026-10-29 实测），所以这里给一行自检结论 +
+  // 一张按天清单：哪天不对劲就传哪天，不自动挪槽（挪了会把错日期固化成规则）。
+  b6.appendChild(mini('—— 按天校准：worker 每天核对一次“今天这张和昨天是不是同一张”，异常只在下面报一行，不会自己改数据。'));
+  var calBox = document.createElement('div');
+  b6.appendChild(calBox);
+  loadCalBox(calBox);
+  f.appendChild(g6);
+
+  var g7 = sec('熄屏图 / 关机图 / 开机图', '设备本地管理 · 本页只给入口');
+  var b7 = g7.querySelector('.bd');
+  b7.appendChild(mini('图片不经过电脑，也不经过云端：设备自己开了一个管理页，手机或电脑连同一个 Wi-Fi 打开就能传图。'
+    + '熄屏轮播、关机画面、开机 logo、原图备份、交还云端管理都在那一页里做，这一页只管设置。'));
+  var devRow = document.createElement('div');
+  devRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 2px';
+  var devAddr = document.createElement('b');
+  devAddr.style.cssText = 'font:14px ui-monospace,Consolas,monospace';
+  var devLink = document.createElement('a');
+  devLink.textContent = '打开设备页';
+  devLink.target = '_blank';
+  devLink.rel = 'noopener';
+  devLink.style.cssText = 'background:var(--ink);color:#fff;border:1px solid var(--ink);padding:5px 10px;cursor:pointer;font:13px inherit;text-decoration:none';
+  var devCopy = document.createElement('button');
+  devCopy.type = 'button';
+  devCopy.textContent = '复制地址';
+  var devReload = document.createElement('button');
+  devReload.type = 'button';
+  devReload.textContent = '刷新';
+  devRow.appendChild(devAddr);
+  devRow.appendChild(devLink);
+  devRow.appendChild(devCopy);
+  devRow.appendChild(devReload);
+  b7.appendChild(devRow);
+  var devState = mini('读取中…');
+  b7.appendChild(devState);
+  b7.appendChild(mini('地址由设备每次同步时自己上报（局域网 IP + 端口 8787），换 Wi-Fi 会跟着变；'
+    + '本页在 https 上，点开后是设备的 http 页面，浏览器不会拦。设备没联网时这里读不到地址。'));
+  function copyDevUrl() {
+    var t = devLink.href || '';
+    if (!t) return;
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = t;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); toast('已复制'); } catch (e) { toast('复制失败，请手动选中地址', true); }
+      document.body.removeChild(ta);
+    }
+    if (window.navigator && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () { toast('已复制'); }, fallback);
+    } else fallback();
+  }
+  function loadDeviceEntry() {
+    devState.textContent = '读取中…';
+    fetch('/screen.json?_=' + Date.now()).then(function (r) { return r.json(); }).then(function (s) {
+      var d = s && s.device;
+      if (!d || !d.ip) {
+        devAddr.textContent = '还没拿到设备地址';
+        devLink.removeAttribute('href');
+        devLink.style.display = 'none';
+        devCopy.style.display = 'none';
+        devState.textContent = '设备同步过一次后这里就会出现地址（最长等一轮轮询）。等不及就直接查路由器里设备的 IP，拼上 :8787。';
+        return;
+      }
+      var url = 'http://' + d.ip + ':' + (Number(d.port) || 8787) + '/';
+      devAddr.textContent = url;
+      devLink.href = url;
+      devLink.style.display = '';
+      devCopy.style.display = '';
+      var secAgo = Math.max(0, Math.round(Date.now() / 1000 - (Number(d.at) || 0)));
+      devState.textContent = '设备最近一次上报 ' + (secAgo < 90 ? secAgo + ' 秒前' : Math.round(secAgo / 60) + ' 分钟前')
+        + '。传图即时写槽，不用点保存。';
+    }).catch(function (e) {
+      devAddr.textContent = '读取失败';
+      devState.textContent = '读 /screen.json 失败：' + ((e && e.message) || e);
+    });
+  }
+  devCopy.onclick = copyDevUrl;
+  devReload.onclick = loadDeviceEntry;
+  loadDeviceEntry();
+  f.appendChild(g7);
+
+  // 云端接入：这一个开关只决定设备拉哪一份正文；图片早就不走这条路了
+  var g8 = sec('云端接入', '开关只切正文来源 · 图片在设备本地页管理');
+  var b8 = g8.querySelector('.bd');
+  var cUrl = bind(inp('text', (CFG.cloud || {}).url, 'https://xxx.edgeone.app/screen.json'), 'cloud.url');
+  b8.appendChild(field('云端地址', cUrl));
+  var lbC = document.createElement('label'); lbC.className = 'chk';
+  var cbC = inp('checkbox', null); cbC.checked = !!CFG.cloud && !!CFG.cloud.on;
+  cbC.onchange = function () {
+    CFG.cloud = CFG.cloud || {};
+    CFG.cloud.on = cbC.checked;
+    if (cbC.checked && !cUrl.value.trim()) toast('先填写云端地址并测试通畅度，再开启', true);
+  };
+  lbC.appendChild(cbC); lbC.appendChild(document.createTextNode('开启云端内容（设备额外拉云端 bands，失败自动回本机）'));
+  b8.appendChild(lbC);
+  var cAct = document.createElement('div'); cAct.style.cssText = 'display:flex;gap:8px;margin:8px 0;flex-wrap:wrap';
+  var cTest = mkBtn(); cTest.textContent = '测试通畅度';
+  var cEdge = mkBtn(); cEdge.textContent = '下载 EdgeOne 迁移包';
+  cAct.appendChild(cTest); cAct.appendChild(cEdge); b8.appendChild(cAct);
+  var cBox = document.createElement('div'); b8.appendChild(cBox);
+  cBox.appendChild(mini('测的是本机后端 → 云端这一条链路（跟浏览器跨域无关），8 秒超时。'));
+  cTest.onclick = function () {
+    var u = cUrl.value.trim();
+    if (!u) { toast('先填云端地址', true); return; }
+    cBox.innerHTML = '<div class="mini">从本机后端探测中…</div>';
+    api('/api/cloud/test', { method: 'POST', body: JSON.stringify({ url: u }) })
+      .then(function (r) {
+        cBox.innerHTML = '';
+        var line = document.createElement('div'); line.className = 'mini';
+        line.innerHTML = r.ok
+          ? '<b class="good">通</b> · HTTP ' + r.status + ' · ' + r.ms + 'ms · ' + Math.round(r.bytes / 1024) + 'KB · ' + r.bands + ' 个带 · 生成于 '
+            + (r.generatedAt ? new Date(r.generatedAt * 1000).toLocaleString() : '未知')
+          : '<b class="bad">不通</b> · ' + (r.ms || 0) + 'ms · ' + esc(r.error || '未知错误');
+        cBox.appendChild(line);
+        if (r.ok) {
+          cBox.appendChild(mini('云端 hash ' + esc(r.hash) + ' · 本机 ' + esc(r.localHash || '—') + ' → '
+            + (r.sameAsLocal ? '与本机快照一致' : '与本机不一致（静态包可能过期，重新下载迁移包即可）')
+            + (r.readonly ? ' · 已标记只读' : '')));
+        }
+      })
+      .catch(function (e) { cBox.innerHTML = ''; cBox.appendChild(mini('探测请求失败：' + e.message)); });
+  };
+  cEdge.onclick = function () { downloadApi('/api/export/edgeone.json', 'screen.json'); };
+  b8.appendChild(mini('设备每轮先拉本机；开启后额外拉云端 bands 并优先显示。云端失败/超时立即改用本轮本机快照，10 分钟内不再重试。'
+    + '熄屏图、关机图、开机图和原图备份都不走这条链路——它们在上一张卡里链接的设备本地页上直接管。'));
+  b8.appendChild(mini('迁移包是当前快照的净化版，给 EdgeOne Pages 那种纯静态托管用；已经上到 Makers（带函数）的话这一页本身就是云端那份，不用再下。'));
+  f.appendChild(g8);
+
+  // 备份 / 导出
+  var g9 = sec('备份 / 导出', '本机磁盘 · 每日自动');
+  var b9 = g9.querySelector('.bd');
+  var kAct = document.createElement('div'); kAct.style.cssText = 'display:flex;gap:8px;margin:7px 0;flex-wrap:wrap';
+  var kExport = mkBtn(); kExport.textContent = '下载完整备份';
+  var kRun = mkBtn(); kRun.textContent = '立即备份到本机';
+  kAct.appendChild(kExport); kAct.appendChild(kRun); b9.appendChild(kAct);
+  var kBox = document.createElement('div'); b9.appendChild(kBox);
+  loadBackupBox(kBox);
+  kExport.onclick = function () { downloadApi('/api/export', 'jdread-backup.json'); };
+  kRun.onclick = function () {
+    toast('备份中…');
+    api('/api/backup/run', { method: 'POST', body: '{}' })
+      .then(function (st) {
+        var b = st.latest ? st.latest.bytes : 0;
+        toast('已备份 ' + (st.latest ? st.latest.name : '') + '（' + Math.round(b / 1024) + 'KB）');
+        loadBackupBox(kBox);
+      })
+      .catch(function (e) { toast('备份失败：' + e.message, true); });
+  };
+  b9.appendChild(mini('完整备份含配置、当前快照、推送图、原图预览、关机图、开机图；日志和单向历缓存不进备份。'
+    + 'config 里可能有 token 明文，备份文件请按敏感文件保管。'));
+  f.appendChild(g9);
+  markDirty();
+}
+
+// 同一块区域可能同时有"8 秒自动刷新"和"操作后立即刷新"两个请求在飞，
+// 只让最后一次返回的结果落 DOM，避免旧响应把新状态覆盖回去。
+function guardBox(box) {
+  var n = box.__seq = (box.__seq || 0) + 1;
+  return function () { return box.__seq === n; };
+}
+
+function loadBackupBox(box) {
+  var live = guardBox(box);
+  api('/api/backup/status').then(function (st) {
+    if (!live()) return;
+    box.innerHTML = '';
+    if (!st.available) { box.appendChild(mini(st.hint || '当前部署没有本机备份目录。')); return; }
+    var line = document.createElement('div'); line.className = 'mini';
+    line.innerHTML = '目录 <code>' + esc(st.dir) + '</code><br>今日' + (st.todayDone ? '已备份' : '还没备份')
+      + ' · 共 ' + st.count + ' 份 / ' + ((st.totalBytes || 0) / 1024 / 1024).toFixed(1) + 'MB · 保留最近 ' + st.retention + ' 天';
+    if (st.lastRun && st.lastRun.at) {
+      line.innerHTML += '<br>最近一次：' + (st.lastRun.ok ? '成功' : '失败') + ' '
+        + esc(st.lastRun.name || '') + (st.lastRun.error ? ' · ' + esc(st.lastRun.error) : '');
+    }
+    box.appendChild(line);
+    if (st.latest) {
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:6px';
+      var t = document.createElement('span'); t.style.cssText = 'flex:1;font-size:13px';
+      t.textContent = st.latest.name + ' · ' + Math.round(st.latest.bytes / 1024) + 'KB · ' + new Date(st.latest.at).toLocaleString();
+      var dl = mkBtn(); dl.textContent = '下载这份';
+      dl.onclick = function () { downloadApi('/api/backup/download?name=' + encodeURIComponent(st.latest.name), st.latest.name); };
+      row.appendChild(t); row.appendChild(dl); box.appendChild(row);
+    }
+  }).catch(function (e) { if (!live()) return; box.innerHTML = ''; box.appendChild(mini('备份状态读取失败：' + ((e && e.message) || e))); });
+}
+
+// 单向历按天：源站会自己把文件放错格子（把昨天那张复制进今天的槽位、甚至整天漏放），
+// worker 每天核对：缺卡只报不改，探到当天独立新卡则当场收进缓存。这里给清单 + 覆盖/清除，
+// 错位靠人核对图上的日期。
+var CAL_STATE_TXT = {
+  none: '无缓存',
+  real: '真图',
+  placeholder: '占位 · 源站还没真正放这张',
+  manual: '人工覆盖'
+};
+
+function fmtTs(sec) {
+  return sec ? new Date(sec * 1000).toLocaleString() : '—';
+}
+
+// 20261205 -> 12-05：源站前沿只看月日就够，跨年那是极少数情况
+function fmtDkMD(v) {
+  var s = String(v || '');
+  return /^\d{8}$/.test(s) ? s.slice(4, 6) + '-' + s.slice(6, 8) : '';
+}
+
+// FileReader 没有原生超时，POST 也没有：网络盘/云占位文件会让两者都永远不返回
+function readFileB64(f) {
+  return new Promise(function (resolve, reject) {
+    var fr = new FileReader(), done = false;
+    var t = setTimeout(function () {
+      if (done) return;
+      done = true;
+      try { fr.abort(); } catch (e) { }
+      reject(new Error('读取超时（30 秒），请换成本地文件重试'));
+    }, 30000);
+    fr.onerror = function () { if (!done) { done = true; clearTimeout(t); reject(new Error('读取失败')); } };
+    fr.onabort = function () { if (!done) { done = true; clearTimeout(t); reject(new Error('读取已中止')); } };
+    fr.onload = function () { if (done) return; done = true; clearTimeout(t); resolve(String(fr.result)); };
+    fr.readAsDataURL(f);
+  });
+}
+
+function postCal(path, body) {
+  var ctl = window.AbortController ? new AbortController() : null;
+  var t = setTimeout(function () { if (ctl) ctl.abort(); }, 90000);
+  return api(path, {
+    method: 'POST', body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined
+  }).then(function (r) { clearTimeout(t); return r; }, function (e) {
+    clearTimeout(t);
+    throw (e && e.name === 'AbortError') ? new Error('请求超时（90 秒）') : e;
+  });
+}
+
+function loadCalBox(box) {
+  var live = guardBox(box);
+  api('/api/cal').then(function (m) {
+    if (!live()) return;
+    box.innerHTML = '';
+    var w = m.warn || {};
+    var wl = document.createElement('div');
+    wl.className = 'mini';
+    if (w.warn) {
+      wl.innerHTML = '<span class=bad>今日缺卡</span> ' + esc(w.warn) + (w.fixed ? ' <span class=good>已覆盖纠正</span>' : '');
+    } else {
+      wl.textContent = '自检：今天这张是独立新卡（不与更早几天重复），没发现缺卡。';
+    }
+    box.appendChild(wl);
+    var mt = m.meta || {};
+    // failed = 传输层炸了（超时/证书/DNS），那才是"取图失败"；
+    // 源站某天还没放（404）不是故障，用 frontier/misses 讲清楚"是我没抓到还是站点没放"。
+    box.appendChild(mini('离线可取 ' + ((mt.realDays || []).length) + ' 天 · '
+      + (mt.frontier ? '源站已放到 ' + fmtDkMD(mt.frontier) : '源站未来一张都没放')
+      + (mt.misses ? '（中间漏放 ' + mt.misses + ' 天）' : '')
+      + ' · 下一次复核 ' + fmtTs(mt.nextBatch)
+      + (mt.failed ? ' · 上一批取图失败：' + (mt.err || '') : '')));
+    (m.days || []).forEach(function (d) {
+      if (!d || !d.dk) return;
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:5px 0';
+      if (d.state === 'real' || d.state === 'manual') {
+        // 只有 KV 里真有一张才出缩略图：否则 /card.jpg 会代取源站，白增访问
+        var im = document.createElement('img');
+        im.src = '/card.jpg?d=' + encodeURIComponent(d.dk);
+        im.loading = 'lazy';
+        im.decoding = 'async';
+        im.style.cssText = 'width:34px;height:45px;object-fit:cover;border:1px solid #999';
+        im.alt = '';
+        row.appendChild(im);
+      } else {
+        var ph = document.createElement('span');
+        ph.style.cssText = 'width:34px;height:45px;border:1px dashed #bbb;display:inline-block';
+        row.appendChild(ph);
+      }
+      var t = document.createElement('span');
+      t.style.cssText = 'flex:1;font-size:13px';
+      var label = d.dk.slice(0, 4) + '-' + d.dk.slice(4, 6) + '-' + d.dk.slice(6, 8);
+      if (d.dk === String(m.today)) label += '（今天）';
+      var tail = d.size ? ' ' + Math.round(d.size / 1024) + 'KB' : '';
+      if (d.note) tail += ' · ' + d.note;
+      if (d.up) tail += ' · ' + fmtTs(d.up);
+      t.textContent = label + ' · ' + (CAL_STATE_TXT[d.state] || d.state) + tail;
+      row.appendChild(t);
+      var up = mkBtn();
+      up.textContent = '覆盖这天';
+      up.onclick = function () { pickCalOverride(d.dk, box); };
+      row.appendChild(up);
+      // 两个按钮每行都在（没得撤销的留空位）：否则「覆盖这天」会随右边有没有按钮左右跳，
+      // 一屏十几行看下来对不齐。第二个按钮定宽，四种文案才不会顶歪第一个。
+      var del = mkBtn();
+      del.style.minWidth = '82px';
+      del.textContent = d.state === 'manual' ? '撤销覆盖' : (d.state === 'none' ? '' : '清除');
+      if (d.state !== 'none') {
+        del.onclick = function () {
+          if (!window.confirm('清除 ' + label + ' 这一格？设备下一轮会按源站内容重取。')) return;
+          postCal('/api/cal/delete', { d: d.dk })
+            .then(function () { toast('已清除·即时生效（无需点保存）'); loadCalBox(box); })
+            .catch(function (e) { toast('操作失败：' + ((e && e.message) || e), true); });
+        };
+      } else {
+        del.style.visibility = 'hidden';
+      }
+      row.appendChild(del);
+      box.appendChild(row);
+    });
+  }).catch(function (e) {
+    if (!live()) return;
+    box.innerHTML = '';
+    box.appendChild(mini('单向历清单读取失败：' + ((e && e.message) || e)));
+  });
+}
+
+function pickCalOverride(dk, box) {
+  var fi = document.createElement('input');
+  fi.type = 'file';
+  fi.accept = 'image/jpeg,image/png';
+  fi.onchange = function () {
+    var f = fi.files && fi.files[0];
+    fi.value = '';
+    if (!f) return;
+    if (f.size > 3 * 1024 * 1024) { toast('单张不能超过 3MB', true); return; }
+    toast('覆盖 ' + dk + ' 中…');
+    readFileB64(f)
+      .then(function (b64) { return postCal('/api/cal/set', { d: dk, b64: b64 }); })
+      .then(function () { toast('已覆盖·即时生效（无需点保存），设备下一轮同步自动换图'); loadCalBox(box); })
+      .catch(function (e) { toast('覆盖失败：' + ((e && e.message) || e), true); loadCalBox(box); });
+  };
+  fi.click();
+}
+
+
+/* ---------------- 预览渲染器（与设备端读同一份 rect） ---------------- */
+function flapRows(b) {
+  var rows = b.rows || [], vis = Math.max(1, (b.rotate && b.rotate.visible) || 3);
+  if (rows.length <= vis) return rows;
+  var every = Math.max(1, (b.rotate && b.rotate.everyMin) || 10);
+  var slot = Math.floor(Date.now() / 60000 / every);
+  var start = ((slot % rows.length) + rows.length) % rows.length;
+  var out = [];
+  for (var i = 0; i < vis; i++) out.push(rows[(start + i) % rows.length]);
+  return out;
+}
+/** 预览里的二维码：按行合并成 run 再画矩形，避免一次塞进上千个 DOM 节点。 */
+function qrSvg(qr) {
+  var n = qr.size, px = Math.max(2, Math.floor(126 / n)), w = n * px, d = '';
+  (qr.rows || []).forEach(function (row, y) {
+    for (var x = 0; x < n;) {
+      if (row.charAt(x) !== '1') { x++; continue; }
+      var s = x;
+      while (x < n && row.charAt(x) === '1') x++;
+      d += '<rect x="' + (s * px) + '" y="' + (y * px) + '" width="' + ((x - s) * px) + '" height="' + px + '"/>';
+    }
+  });
+  var o = w + 2 * px;
+  return '<svg width="' + o + '" height="' + o + '" viewBox="' + (-px) + ' ' + (-px) + ' ' + o + ' ' + o +
+    '" shape-rendering="crispEdges"><rect x="' + (-px) + '" y="' + (-px) + '" width="' + o + '" height="' + o +
+    '" fill="#fff"/><g fill="#000">' + d + '</g></svg>';
+}
+
+/* 预览端的量字/折行：与设备端 Painter 的 measureText/wrap 同一套规则。
+   浏览器没有方正黑体，字宽会有几像素出入，但"要不要折行、字号降到多少"这类判断是一致的。 */
+var MCTX = document.createElement('canvas').getContext('2d');
+var MFONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+function mwidth(s, size, bold) {
+  MCTX.font = (bold ? '700 ' : '400 ') + size + 'px ' + MFONT;
+  return MCTX.measureText(s).width;
+}
+function ellip(s, size, max, bold) {
+  if (mwidth(s, size, bold) <= max) return s;
+  var n = s.length;
+  while (n > 1 && mwidth(s.slice(0, n) + '…', size, bold) > max) n--;
+  return s.slice(0, n) + '…';
+}
+function txtWrap(s, size, max, lines, bold) {
+  s = s || '';
+  if (lines < 1) lines = 1;
+  var out = [], cur = '', width = 0, i = 0;
+  for (i = 0; i < s.length; i++) {
+    var ch = s.charAt(i), w = mwidth(ch, size, bold), cc = s.charCodeAt(i);
+    var cjkBreak = cc > 0x2e00 || ch === '，' || ch === '。';
+    if (width + w > max && cur.length > 0 && (cjkBreak || ch === ' ' || cur.length > 6)) {
+      if (out.length === lines - 1) break;
+      out.push(cur); cur = ''; width = 0;
+      if (ch === ' ' || ch === '·') continue;
+    }
+    cur += ch; width += w;
+  }
+  // 循环只在"该行放不下"时 break；此时 cur 是末行已排的部分，s.slice(i) 是没排下的尾巴。
+  // 两句拼起来交给 ellip：能整段塞下就原样返回，塞不下才补省略号。
+  out.push(ellip(cur + s.slice(i), size, max, bold));
+  return out;
+}
+function endsEll(a) { return a.length > 0 && a[a.length - 1].slice(-1) === '…'; }
+
+/** 预览里的诗句带：绝对定位复刻设备端 Painter.poem()。 */
+function poemPrev(b, screen) {
+  var W = 1072, PAD = 20, RULE = 3, SEAL = 44, CAP = .72;
+  var H = b.rect[3], top = 8, bot = H - 6 - RULE;
+  var divider = Math.floor(W * .64);
+  var vl = PAD, vr = divider - 18, lineW = vr - vl;
+  var citeY = bot - 12, verseBot = citeY - 34, availH = verseBot - top;
+  var l1 = b.line1 || '', l2 = b.line2 || '', cite = '—— ' + (b.cite || '');
+  var size = 76, a1 = null, a2 = null, lineH = 0;
+  while (true) {
+    lineH = size + 12;
+    a1 = txtWrap(l1, size, lineW, 2, true);
+    a2 = txtWrap(l2, size, lineW, 2, true);
+    var cut = endsEll(a1) || endsEll(a2);
+    var tall = (a1.length + a2.length) * lineH + 10 > availH;
+    if ((!cut && !tall) || size <= 30) break;
+    size -= 2;
+  }
+  var h = '';
+  function put(x, y, css, txt) {
+    h += '<div style="position:absolute;left:' + Math.round(x) + 'px;top:' + Math.round(y) + 'px;' + css + '">' + esc(txt) + '</div>';
+  }
+  function box(x, y, w, hh, css) {
+    h += '<div style="position:absolute;left:' + Math.round(x) + 'px;top:' + Math.round(y) + 'px;width:' +
+      Math.round(w) + 'px;height:' + Math.round(hh) + 'px;' + css + '"></div>';
+  }
+  box(divider, top, 3, bot - top, 'background:var(--ink)');
+  var blockH = (a1.length + a2.length) * lineH + 10;
+  var vy = top + Math.max(0, (verseBot - top - blockH) / 2);
+  var vcss = 'font-size:' + size + 'px;font-weight:700;line-height:' + lineH + 'px;height:' + lineH + 'px;white-space:nowrap';
+  a1.forEach(function (s, i) { put(vl, vy + i * lineH - 4, vcss, s); });
+  vy += a1.length * lineH + 10;
+  a2.forEach(function (s, i) { put(vl, vy + i * lineH - 4, vcss, s); });
+  put(vl, citeY - 17, 'font-size:17px;color:#555;white-space:nowrap', ellip(cite, 17, vr - vl - SEAL - 10, false));
+  if ((b.poems || []).length > 1) {
+    put(vr - SEAL - 10 - mwidth('点这里换一句', 14, false), citeY - 14, 'font-size:14px;color:#999;white-space:nowrap', '点这里换一句');
+  }
+  var sealTxt = (b.seal || '静观').slice(0, 2);
+  h += '<div style="position:absolute;left:' + (vr - SEAL) + 'px;top:' + (bot - SEAL) + 'px;width:' + SEAL + 'px;height:' +
+    SEAL + 'px;background:var(--ink);color:#fff;font-size:17px;font-weight:700;display:flex;flex-direction:column;' +
+    'align-items:center;justify-content:center;line-height:17px">' + esc(sealTxt) + '</div>';
+
+  var rightL = divider + 14, rightR = W - PAD, rightW = rightR - rightL;
+  var chip = 26, contentL = rightL + chip + 8, contentW = rightR - contentL;
+  var title = b.jieqi || b.festival || '日常';
+  var lunar = (screen && screen.meta && screen.meta.lunar) || '';
+  if (lunar) title = title + ' · ' + lunar;
+  var al = b.almanac || {};
+  var yi = (al.yi || []).join('·'), ji = (al.ji || []).join('·');
+  var qt = '「' + (b.quote ? b.quote.text : '') + '」';
+  var qf = b.quote ? '—— ' + b.quote.from : '';
+  var headSize = 24, as = 21, qs = 20, y, j, w, ph, pq, ghYi, ghJi, hQ;
+  while (true) {
+    y = txtWrap(yi, as, contentW, 3, true); j = txtWrap(ji, as, contentW, 3, true);
+    ph = as + 5;
+    w = txtWrap(qt, qs, rightW, 2, false); pq = qs + 5;
+    ghYi = Math.max(chip, y.length * ph); ghJi = Math.max(chip, j.length * ph);
+    hQ = w.length * pq + (qf ? 19 : 0);
+    if (headSize + ghYi + ghJi + hQ + 30 <= bot - top || as <= 17) break;
+    as--; qs--;
+  }
+  var need = headSize + ghYi + ghJi + hQ;
+  if (need + 30 > bot - top) {
+    y = txtWrap(yi, as, contentW, 2, true); j = txtWrap(ji, as, contentW, 2, true);
+    ghYi = Math.max(chip, y.length * ph); ghJi = Math.max(chip, j.length * ph);
+    need = headSize + ghYi + ghJi + hQ;
+  }
+  if (need + 24 > bot - top) {
+    w = txtWrap(qt, qs, rightW, 1, false); qf = ''; hQ = w.length * pq;
+    need = headSize + ghYi + ghJi + hQ;
+  }
+  var gap = Math.min(34, Math.max(10, (bot - top - need) / 3));
+  var cy = top + Math.max(0, (bot - top - (need + gap * 3)) / 2);
+  put(rightL, cy, 'font-size:24px;font-weight:700;white-space:nowrap', ellip(title, headSize, rightW, true));
+  cy += headSize + gap;
+  var icss = 'font-size:' + as + 'px;font-weight:700;line-height:' + ph + 'px;height:' + ph + 'px;white-space:nowrap';
+  function chipBox(glyph, t) {
+    h += '<div style="position:absolute;left:' + rightL + 'px;top:' + Math.round(t) + 'px;width:' + chip + 'px;height:' +
+      chip + 'px;background:var(--ink);color:var(--pap);font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center">' + glyph + '</div>';
+  }
+  chipBox('宜', cy);
+  y.forEach(function (s, i) { put(contentL, cy + i * ph, icss, s); });
+  cy += ghYi + gap;
+  chipBox('忌', cy);
+  j.forEach(function (s, i) { put(contentL, cy + i * ph, icss, s); });
+  cy += ghJi + gap;
+  if (qt.length > 2) {
+    var qcss = 'font-size:' + qs + 'px;color:#555;line-height:' + pq + 'px;height:' + pq + 'px;white-space:nowrap';
+    w.forEach(function (s, i) { put(rightL, cy + i * pq, qcss, s); });
+    cy += w.length * pq;
+    if (qf) put(rightL, cy, 'font-size:16px;color:#555;white-space:nowrap', ellip(qf, 16, rightW, false));
+  }
+  return h;
+}
+
+/* 预览端的天气符号只能借文本字形（设备端是手绘的），关键词优先级与 Painter.wxIcon 一致 */
+function wxGlyph(t) {
+  t = t || '';
+  var g = /雷/.test(t) ? '⚡' : /雪/.test(t) ? '❄' : /雨/.test(t) ? '☂' :
+    /雾|霾|尘|沙/.test(t) ? '☁' : /晴/.test(t) ? '☀' : '☁';
+  return g + '︎';
+}
+
+function htmlFor(b, screen) {
+  var t = b.type, s = '';
+  if (t === 'header') {
+    var w = b.wx || {}, now = new Date(Date.now() + 8 * 3600000);
+    s = '<div class="hdr"><div class="clk" style="-webkit-text-stroke:1.5px var(--ink)">' + String(now.getUTCHours()).padStart(2, '0') + ':' + String(now.getUTCMinutes()).padStart(2, '0') + '</div>' +
+      '<div class="dt"><small>' + esc(b.weekday) + '</small>' +
+      '<small>' + esc([b.lunar, b.jieqi, b.festival].filter(Boolean).join(' · ')) + '</small>' +
+      '<b>' + esc(b.date) + '</b></div>' +
+      '<div class="wx"><span class="ic">' + wxGlyph(w.text) + '</span>' +
+      '<b>' + (w.temp == null ? '--' : w.temp) + '℃</b>' +
+      '<div class="tx"><i>' + esc([b.place, w.text].filter(Boolean).join(' · ')) + '</i>' +
+      '<i>' + esc([w.humidity == null ? '' : '湿 ' + w.humidity + '%',
+        w.aqi == null ? '' : '空气指数' + w.aqi + (w.aqiText || ''), w.stale ? '旧值' : ''].filter(Boolean).join(' · ')) + '</i></div></div>' +
+      '<div class="bt2"><b>·%</b><br>▮▮▮▮▮▯<br>USB 供电 · 电池 N℃<br>电量与温度只有设备端读得到</div></div>';
+  } else if (t === 'flapboard') {
+    var rot = b.rotate || {};
+    s = '<div class="sect">额度看板<em>' + (b.rows || []).length + ' 个服务 · 每 ' + (rot.everyMin || 10) + ' 分翻一批</em></div>';
+    flapRows(b).forEach(function (r) {
+      s += '<div class="flap' + (r.low ? ' low' : '') + (r.err ? ' err' : '') + '" style="height:' + (b.rowH || 56) + 'px"><div class="nm">' + esc(r.name) + '</div>' +
+        '<div class="pc">' + (r.total ? r.pct + '%' : '—') + '</div>' +
+        '<div class="bar"><i style="width:' + (r.total ? r.pct : 0) + '%"></i></div>' +
+        '<div class="qty">' + (r.total ? esc(r.left) + ' ' + esc(r.unit) : '—') + '</div>' +
+        '<div class="rst">' + esc(r.err ? '取数失败' + (r.stale ? '(旧值)' : '') : r.resetAt) + '</div></div>';
+    });
+  } else if (t === 'newslist') {
+    var items = Array.isArray(b.items) ? b.items : [];
+    var ref = screen.refresh || {};
+    s = '<div class="sect">今日热点<em>' + esc(b.hotText || ('屏上 ' + items.length + ' 条 · 行距 ' + b.pitch + 'px' +
+      (b.dropped ? '（候补 ' + b.dropped + ' 条未排）' : '') + ' · ' + (ref.sourcesOk || 0) + ' 源在线')) + '</em></div>';
+    var inner = '<div class="nwl" style="padding-top:' + Math.floor((b.slack || 0) / 2) + 'px">';
+    items.forEach(function (n, i) {
+      inner += '<div class="nw" style="height:' + b.pitch + 'px"><div class="no">' + String(i + 1).padStart(2, '0') + '</div>' +
+        '<div class="tg">' + esc(n.tag) + '</div>' +
+        '<div class="tt"' + (b.lines > 1 ? ' style="font-size:30px;line-height:1.3;-webkit-line-clamp:' + b.lines + '"' : '') + '>' + esc(n.title) + '</div>' +
+        '<div class="src">' + esc(n.src) + '</div></div>';
+    });
+    s += inner + '</div>';
+  } else if (t === 'poem') {
+    s = poemPrev(b, screen);
+  } else if (t === 'mid') {
+    s = '<div class="mid"><div class="c"><div class="h">倒计时</div>';
+    (b.countdowns || []).forEach(function (c) { s += '<div class="ln"><span>' + esc(c.label) + '</span><b>' + c.days + ' 天</b></div>'; });
+    var yr = b.year || {};
+    s += '<div class="yr"><div class="h">年度进度</div><div style="font-size:16px;line-height:1.3">' + esc(yr.y || '') + ' 已过 ' + (yr.doy || 0) + '/' + (yr.total || 0) + ' 天</div>' +
+      '<div class="pbar"><i style="width:' + (yr.pct || 0) + '%"></i></div><div class="mini">' + (yr.pct || 0) + '%</div></div></div>';
+    s += '<div class="c"><div class="h">健康 / 打卡</div>';
+    (b.habits || []).forEach(function (h) {
+      s += '<div class="hbt"><span>' + esc(h.name) + '</span>';
+      for (var k = 0; k < 5; k++) s += '<u></u>';
+      s += '<b>点行打卡</b></div>';
+    });
+    s += '<div class="mini" style="margin-top:5px">勾是设备本地存的连续记录，服务端不参与，所以不会把这一带刷脏。</div></div>';
+    s += '<div class="c"><div class="h">井字棋 · 人机</div><div class="ttt">' +
+      ['×', '', '', '', '○', '', '', '', ''].map(function (v) { return '<i>' + v + '</i>'; }).join('') +
+      '</div><div class="mini" style="margin-top:5px">点格子落子，机器应招。战绩记在当天本地。</div></div>';
+    if (b.qr) {
+      s += '<div class="c qr"><div class="h" style="text-align:center">配置</div>' + qrSvg(b.qr) +
+        '<div class="mini">' + esc(b.qr.url) + '</div></div>';
+    }
+    s += '</div>';
+  } else if (t === 'lights') {
+    // 行数由配置决定，装不下就缩字号并撑满行格——与设备端 lights() 的 rowH/字号算式一致
+    var ltsH = Number(b.rect && b.rect[3]) || 96;
+    var areaH = Math.max(20, ltsH - 45);
+    s = '<div class="lts">';
+    (b.groups || []).forEach(function (g, gi) {
+      var ln = (g.lines || []).length;
+      var rowH = ln ? Math.floor(areaH / ln) : areaH;
+      var fs = Math.max(13, Math.min(17, rowH - 2));
+      s += '<div class="lt" style="font-size:' + fs + 'px;line-height:' + rowH + 'px"><b>' + esc(g.title) + (gi === 0 ? ' ' + esc(b.at) : '') + '</b>' + (g.lines || []).map(esc).join('<br>') + '</div>';
+    });
+    s += '</div>';
+  } else if (t === 'status') {
+    var cv = screen.canvas || {}, lk = screen.lock || {}, rf = screen.refresh || {};
+    s = '<span>JDRead1 · ED060KC1 ' + (cv.w || '—') + '×' + (cv.h || '—') + ' @' + (cv.density || '—') + '</span>' +
+      '<span>' + (lk.ok ? '单向历 OK http=' + lk.status : '单向历 ' + (lk.status || '—') + ' → 彩蛋') + '</span>' +
+      '<span>hash ' + String(screen.contentHash || '').slice(0, 8) + '</span>' +
+      '<span style="margin-left:auto">模式 ' + esc(rf.mode || '—') + '</span>';
+  }
+  return s;
+}
+function renderPreview(screen) {
+  screen = screen && typeof screen === 'object' ? screen : {};
+  var prev = SCREEN && typeof SCREEN === 'object' ? SCREEN : null;
+  var S = $('#screen'); S.innerHTML = '';
+  var dirty = [];
+  var bands = Array.isArray(screen.bands) ? screen.bands : [];
+  bands.forEach(function (b, i) {
+    if (!b || !Array.isArray(b.rect)) return;
+    var d = document.createElement('div');
+    d.className = 'b' + (b.type === 'status' ? ' st' : '');
+    d.style.top = (Number(b.rect[1]) || 0) + 'px';
+    d.style.width = (Number(b.rect[2]) || 0) + 'px';
+    d.style.height = (Number(b.rect[3]) || 0) + 'px';
+    if (b.type === 'status') d.style.bottom = 'auto';
+    d.innerHTML = htmlFor(b, screen);
+    // 与上一份快照比 hash：只有标红的带才是设备端要局刷的脏区。
+    // 按 id 找上一份里的同一条带，不能按数组下标——增删或重排版块后下标会错位，标红就全乱
+    var prevBands = prev && Array.isArray(prev.bands) ? prev.bands : [];
+    var p = prevBands.find(function (x) { return x && x.id === b.id; }) || null;
+    if (prev && b.hash !== (p && p.hash)) {
+      d.style.boxShadow = 'inset 0 0 0 3px #c0392b';
+      dirty.push(b.id);
+    }
+    S.appendChild(d);
+  });
+  $('#hashInfo').textContent = 'dayKey ' + (screen.dayKey || '—') + ' · hash ' + String(screen.contentHash || '').slice(0, 10) +
+    ' · 脏区 ' + (prev ? (dirty.length ? dirty.join('/') : '无（整屏可不动）') : '未比对') +
+    ' · 生成于 ' + (screen.generatedAt ? new Date(screen.generatedAt * 1000).toLocaleTimeString() : '—');
+  setScale(SCALE);
+}
+function setScale(k) {
+  SCALE = Math.max(0.2, Math.min(1.5, Number(k) || 0.6));
+  $('#screen').style.transform = 'scale(' + SCALE + ')';
+  $('#stage').style.width = (1072 * SCALE + 20) + 'px';
+  $('#stage').style.height = (1448 * SCALE + 20) + 'px';
+}
+
+/* ---------------- 动作 ---------------- */
+function syncFromForm() {
+  if (!CFG || typeof CFG !== 'object') return;
+  CFG.refresh = CFG.refresh && typeof CFG.refresh === 'object' ? CFG.refresh : {};
+  if (CFG.refresh.fullAtStr) CFG.refresh.fullAt = CFG.refresh.fullAtStr.split(/[,，]/).map(num).filter(function (x) { return x >= 0 && x <= 23; });
+  delete CFG.refresh.fullAtStr;
+  CFG.qr = CFG.qr || {}; CFG.lock = CFG.lock || {}; CFG.poem = CFG.poem || {}; CFG.habits = CFG.habits || [];
+}
+$('#btnLoad').onclick = function () {
+  if (DIRTY && !confirm('有未保存的修改，读取配置会丢弃它们。继续？')) return;
+  api('/api/config').then(function (c) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error('配置格式不对');
+    CFG = c; buildForm(); markClean(); toast('配置已读取');
+  }).catch(function (e) { toast('读取失败 ' + ((e && e.message) || e), true); });
+};
+$('#btnPrev').onclick = function () {
+  if (!CFG) return toast('先读取配置', true);
+  syncFromForm();
+  api('/api/preview', { method: 'POST', body: JSON.stringify(CFG) }).then(function (s) { SCREEN = s; renderPreview(s); toast('预览已更新'); })
+    .catch(function (e) { toast('预览失败 ' + e.message, true); });
+};
+var SAVING = false;
+$('#btnSave').onclick = function () {
+  if (SAVING) return;
+  if (!CFG) return toast('先读取配置', true);
+  syncFromForm();
+  SAVING = true;
+  var btn = $('#btnSave');
+  btn.disabled = true;
+  btn.textContent = '保存中…（重建快照）';
+  // 后端重建要现抓所有数据源；连接被中间设备掐住时给一个上限，
+  // 免得按钮永远停在"保存中"、页面看起来像死了。
+  var ctl = window.AbortController ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 180000);
+  api('/api/config', { method: 'POST', body: JSON.stringify(CFG), signal: ctl ? ctl.signal : undefined }).then(function (r) {
+    markClean();
+    toast('已保存 ' + r.hash);
+    return api('/screen.json');
+  }).then(function (s) { SCREEN = s; renderPreview(s); }).catch(function (e) {
+    toast('保存失败 ' + ((e && e.name === 'AbortError') ? '请求超时（180 秒）' : e.message), true);
+  }).then(function () {
+    clearTimeout(timer);
+    SAVING = false;
+    btn.disabled = false;
+    if (!DIRTY) { btn.classList.remove('warn'); btn.textContent = '保存并刷新'; }
+  });
+};
+$('#btnProbe').onclick = function () {
+  log('复验中…（这是从 Cloudflare 的位置发起，比本机网络准）');
+  api('/api/probe').then(function (p) {
+    p = p || {};
+    var h = '<b>数据源复验 @ ' + new Date((p.at || 0) * 1000).toLocaleString() + '</b>\n';
+    (Array.isArray(p.sources) ? p.sources : []).forEach(function (s) {
+      h += (s.ok ? '<span class=good>OK  </span>' : '<span class=bad>FAIL </span>') + esc(s.name) + ' ' + s.ms + 'ms ' +
+        (s.ok ? s.items + ' 条' : esc(s.error)) + '\n';
+    });
+    h += (p.weather && p.weather.ok !== false && !p.weather.error ? '<span class=good>OK  </span>天气 ' + esc(p.weather.provider) + ' ' + p.weather.temp + '℃ ' + esc(p.weather.text) : '<span class=bad>FAIL </span>天气 ' + esc(p.weather && p.weather.error)) + '\n';
+    var cal = p.calendar || {};
+    h += (cal.ok ? '<span class=good>OK  </span>' : '<span class=bad>FAIL </span>') + '单向历 http=' + (cal.status || '—') + ' ' + (cal.bytes || 0) + 'B ' + esc(cal.type || '') + '\n';
+    log(h);
+  }).catch(function (e) { log('<span class=bad>' + esc((e && e.message) || e) + '</span>'); });
+};
+$('#btnLog').onclick = function () {
+  api('/api/log').then(function (l) {
+    if (!Array.isArray(l)) throw new Error('日志格式不对');
+    log(l.length ? l.map(function (e) { return new Date(e.ts * 1000).toLocaleTimeString() + '  ' + esc(e.reason) + '  ' + (e.ms || '') + 'ms  ' + esc(e.hash || e.error || ''); }).join('\n') : '还没有日志');
+  }).catch(function (e) { log('<span class=bad>' + esc((e && e.message) || e) + '</span>'); });
+};
+$('#btn11').onclick = function () { setScale(1); };
+$('#btnFit').onclick = function () { setScale(Math.min(1, (window.innerWidth - 680) / 1072)); };
+// 手输/勾选即时标脏；文件选择不算（图片上传走即时生效链路）
+$('#form').addEventListener('input', markDirty);
+$('#form').addEventListener('change', function (e) { if (e.target.type !== 'file') markDirty(); });
+
+var urlTok = (location.search.match(/[?&]t=([^&]+)/) || [])[1] || '';
+// 隐私模式/沙箱里 sessionStorage 可能直接抛异常；地址里带坏转义时 decodeURIComponent 也会抛。
+// 这两处都不能让初始化脚本中断，否则后面的自动读取配置根本不会执行。
+if (urlTok) { try { sessionStorage.setItem('jdtk', decodeURIComponent(urlTok)); } catch (e) { } }
+try { $('#token').value = sessionStorage.getItem('jdtk') || ''; } catch (e) { }
+$('#token').onchange = function () { try { sessionStorage.setItem('jdtk', $('#token').value); } catch (e) { } };
+setScale(Math.min(0.62, (window.innerWidth - 680) / 1072));
+$('#btnLoad').click();
+</script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+{
+  "generated": "2026-12-03T18:23:00.484Z",
+  "root": "D:/Qoder/2026-10-16/project/poemlib/corpus/chinese-poetry",
+  "collections": [
+    {
+      "name": "全唐诗",
+      "era": "唐（含五代前）",
+      "works": 57607,
+      "paragraphs": 268283,
+      "authors": 3663,
+      "authorIndex": 3675,
+      "format": "简体 JSON 分片 poet.tang.*.json",
+      "bytesMB": 26.2
+    },
+    {
+      "name": "全宋诗",
+      "era": "宋",
+      "works": 254248,
+      "paragraphs": 1099146,
+      "authors": 8934,
+      "authorIndex": 8934,
+      "format": "简体 JSON 分片 poet.song.*.json",
+      "bytesMB": 115.6
+    },
+    {
+      "name": "宋诗声谱",
+      "era": "宋",
+      "works": 254248,
+      "paragraphs": 1099140,
+      "authors": "-",
+      "note": "strains/ 是每首全宋诗的平仄谱(含○？残字)，按 id 对齐正文，校验工具不用它",
+      "format": "JSON 分片 strains/json",
+      "bytesMB": 104.1
+    },
+    {
+      "name": "宋词",
+      "era": "宋",
+      "works": 21050,
+      "paragraphs": 158991,
+      "authors": 1490,
+      "authorIndex": 1563,
+      "format": "简体 JSON 分片 ci.song.*.json（另有 ci.db）",
+      "bytesMB": 15.1
+    },
+    {
+      "name": "元曲",
+      "era": "元",
+      "works": 11057,
+      "paragraphs": 45509,
+      "authors": 233,
+      "format": "简体 JSON 单文件",
+      "bytesMB": 4
+    },
+    {
+      "name": "花间集",
+      "era": "五代",
+      "works": 447,
+      "authors": "-",
+      "format": "繁体 JSON 按卷",
+      "bytesMB": 0.2
+    },
+    {
+      "name": "南唐二主词",
+      "era": "五代",
+      "works": 45,
+      "authors": 2,
+      "format": "繁体 JSON 单文件",
+      "bytesMB": 0.1
+    },
+    {
+      "name": "蒙学",
+      "era": "南北朝—清",
+      "works": 13,
+      "books": [
+        {
+          "file": "baijiaxing.json",
+          "title": "百家姓",
+          "paragraphs": 71
+        },
+        {
+          "file": "dizigui.json",
+          "title": "弟子規",
+          "paragraphs": 0
+        },
+        {
+          "file": "guwenguanzhi.json",
+          "title": "古文觀止",
+          "paragraphs": 0
+        },
+        {
+          "file": "qianjiashi.json",
+          "title": "千家詩",
+          "paragraphs": 0
+        },
+        {
+          "file": "qianziwen.json",
+          "title": "千字文",
+          "paragraphs": 250
+        },
+        {
+          "file": "sanzijing-new.json",
+          "title": "三字經",
+          "paragraphs": 131
+        },
+        {
+          "file": "sanzijing-traditional.json",
+          "title": "三字經",
+          "paragraphs": 96
+        },
+        {
+          "file": "shenglvqimeng.json",
+          "title": "聲律啓蒙",
+          "paragraphs": 0
+        },
+        {
+          "file": "tangshisanbaishou.json",
+          "title": "唐詩三百首",
+          "paragraphs": 0
+        },
+        {
+          "file": "wenzimengqiu.json",
+          "title": "文字蒙求",
+          "paragraphs": 0
+        },
+        {
+          "file": "youxueqionglin.json",
+          "title": "幼學瓊林",
+          "paragraphs": 0
+        },
+        {
+          "file": "zengguangxianwen.json",
+          "title": "增廣賢文",
+          "paragraphs": 0
+        },
+        {
+          "file": "zhuzijiaxun.json",
+          "title": "朱子家訓",
+          "paragraphs": 51
+        }
+      ],
+      "format": "繁体 JSON 每书一文件",
+      "bytesMB": 1
+    },
+    {
+      "name": "诗经",
+      "era": "先秦",
+      "works": 305,
+      "authors": "-",
+      "format": "简体 JSON 单文件",
+      "bytesMB": 0.2
+    },
+    {
+      "name": "论语",
+      "era": "先秦",
+      "works": 20,
+      "paragraphs": 512,
+      "authors": "-",
+      "format": "简体 JSON 单文件(按章)",
+      "bytesMB": 0.1
+    },
+    {
+      "name": "四书(选)",
+      "era": "先秦—宋",
+      "works": 3,
+      "books": [
+        "daxue.json",
+        "mengzi.json",
+        "zhongyong.json"
+      ],
+      "format": "繁体 JSON（大学/中庸/孟子）",
+      "bytesMB": 0.2
+    },
+    {
+      "name": "曹操诗集",
+      "era": "汉魏",
+      "works": 26,
+      "authors": 1,
+      "format": "简体 JSON 单文件",
+      "bytesMB": 0
+    },
+    {
+      "name": "幽梦影",
+      "era": "清",
+      "works": 219,
+      "authors": 1,
+      "format": "简体 JSON 单文件(格言+评点)",
+      "bytesMB": 0.1
+    },
+    {
+      "name": "诗人/词人排行数据",
+      "era": "唐宋",
+      "note": "rank/ 66MB，是评分排行附属数据(server.js)，不是文本库，校验工具不读它",
+      "bytesMB": 64.6
+    }
+  ]
+}

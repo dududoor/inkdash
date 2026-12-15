@@ -1,0 +1,22 @@
+# 兜底：导出脚本已经不带这些，若你手工往里拷也绝不入库
+.PUBLIC-NOTES.md
+_PUBLIC-NOTES.md
+*.keystore
+*.jks
+*.apk
+*.aab
+poemlib/corpus/
+poemlib/deps/
+jdread-dashboard/runtime/backups/
+jdread-dashboard/runtime/logs/
+jdread-dashboard/runtime/node.exe
+jdread-dashboard/worker/.dev/
+jdread-dashboard/work/
+jdread-dashboard/artifacts/
+jdread-dashboard/results/
+jdread-dashboard/toolchain/
+jdread-dashboard/platform-tools/
+jdread-dashboard/app/build/
+*admin-token*
+*.token
+.env

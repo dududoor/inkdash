@@ -1,0 +1,27 @@
+# Cloudflare Workers 部署配置（免费档就够：cron 每 10 分钟一次，设备只读一份 KV 快照）
+# 上线三步：
+#   npx wrangler kv namespace create DB        # 把返回的 id 填到下面的 [[kv_namespaces]].id
+#   npx wrangler secret put ADMIN_TOKEN        # 配置页口令，走 secret，不要写进本文件
+#   npx wrangler deploy
+
+name = "jdread-screen"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+# 配置页作为静态资源上传，由 Worker 校验口令后再吐出去。
+# run_worker_first = true 是必须的：否则 /admin 会被 Assets 直接命中，口令门形同虚设。
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[kv_namespaces]]
+binding = "DB"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# 聚合节奏。设备侧 pollSec 只是本地轮询，真正的外部抓取在这里。
+[triggers]
+crons = ["*/10 * * * *"]
+
+[observability]
+enabled = true

@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<title>设备图片管理</title>
+<style>
+  :root {
+    --bg: #f4f4f1;
+    --card: #ffffff;
+    --ink: #1b1b1a;
+    --muted: #6f6f6a;
+    --line: #deddd7;
+    --accent: #2b2b28;
+    --danger: #a33a2e;
+    --ok: #2f6b45;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    padding: 14px 14px 90px;
+    -webkit-text-size-adjust: 100%;
+  }
+  header { padding: 4px 2px 12px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: .5px; }
+  .addr { margin: 0; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); word-break: break-all; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    font-size: 12px; padding: 3px 9px; border-radius: 999px;
+    background: #e9e8e2; color: #4a4a45; border: 1px solid var(--line);
+  }
+  .chip.on { background: #e6efe8; color: var(--ok); border-color: #c9ddcf; }
+  .chip.warn { background: #f7ece8; color: var(--danger); border-color: #e8cdc5; }
+  section {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  h2 { font-size: 16px; margin: 0 0 4px; display: flex; align-items: baseline; gap: 8px; }
+  h2 .num { font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); font-weight: 400; }
+  .hint { margin: 2px 0 12px; font-size: 13px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 42px; padding: 0 14px; border-radius: 8px;
+    border: 1px solid var(--line); background: #fbfbf9; color: var(--ink);
+    font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { background: #efeee9; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:active { background: #000; }
+  .btn.danger { color: var(--danger); border-color: #e2c6bf; background: #fdf7f5; }
+  .btn[disabled] { opacity: .45; pointer-events: none; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 620px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+  .item { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fafaf8; }
+  .item .thumb {
+    display: block; width: 100%; height: 150px; object-fit: contain;
+    background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0/16px 16px;
+  }
+  .item .meta { padding: 6px 8px 8px; }
+  .item .name { font-size: 12px; color: #4c4c47; word-break: break-all; margin-bottom: 6px; }
+  .item .del {
+    width: 100%; min-height: 34px; font-size: 13px; border-radius: 6px;
+    border: 1px solid #e2c6bf; background: #fdf7f5; color: var(--danger);
+  }
+  .single { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .single .preview {
+    width: 132px; height: 96px; border: 1px solid var(--line); border-radius: 8px;
+    object-fit: contain; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0/16px 16px;
+    flex: 0 0 auto;
+  }
+  .single .info { flex: 1 1 160px; min-width: 150px; font-size: 13px; color: var(--muted); }
+  .empty { font-size: 13px; color: var(--muted); padding: 8px 0; }
+  .hidden { display: none !important; }
+  #toast {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+    max-width: calc(100% - 28px); padding: 10px 14px; border-radius: 8px;
+    background: rgba(27,27,26,.92); color: #fff; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9;
+  }
+  #toast.show { opacity: 1; }
+  #toast.err { background: rgba(140,45,35,.95); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>设备图片管理</h1>
+  <p class="addr" id="addr">正在读取设备状态…</p>
+  <div class="chips" id="chips">
+    <span class="chip" id="chip-dither">抖动档 —</span>
+    <span class="chip" id="chip-slots">槽位 —</span>
+    <span class="chip" id="chip-free">空间 —</span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>熄屏轮播图 <span class="num" id="sb-count"></span></h2>
+    <p class="hint">
+      横放构图更满，黑白或灰阶最清楚。设备按 3 张起循环播放，少于 3 张会重复补位。
+      上传后立刻替换系统熄屏槽，不用等云端。
+    </p>
+    <div class="row">
+      <label class="btn primary" id="sb-pick-label">选图上传
+        <input type="file" id="sb-file" accept="image/*" multiple hidden>
+      </label>
+      <button class="btn" id="sb-rerender" type="button">重新渲染</button>
+      <button class="btn danger" id="sb-clear" type="button">全部清空</button>
+    </div>
+    <div class="grid" id="sb-list"></div>
+    <div class="empty" id="sb-empty">还没有本地熄屏图，当前显示设备里的原图。</div>
+  </section>
+
+  <section>
+    <h2>关机画面</h2>
+    <p class="hint">按电源键关机时显示。恢复默认会删掉覆盖图，回到厂商内置画面。</p>
+    <div class="single" style="margin-bottom:12px">
+      <img class="preview" id="sd-preview" alt="">
+      <div class="info" id="sd-info">没有覆盖图，关机走厂商默认画面。</div>
+    </div>
+    <div class="row">
+      <label class="btn primary">选图上传
+        <input type="file" id="sd-file" accept="image/*" hidden>
+      </label>
+      <button class="btn danger" id="sd-reset" type="button">恢复默认</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>开机画面</h2>
+    <p class="hint">
+      写进系统裸区，重启后生效，需要 root 授权。第一次写入前设备会先备份出厂画面，
+      恢复默认就是把备份原样写回去。<strong>写入中断电有风险</strong>，请保持电量。
+    </p>
+    <div class="single" style="margin-bottom:12px">
+      <img class="preview" id="bt-preview" alt="">
+      <div class="info" id="bt-info">没有本地开机图。</div>
+    </div>
+    <div class="row">
+      <label class="btn primary">选图上传
+        <input type="file" id="bt-file" accept="image/*" hidden>
+      </label>
+      <button class="btn danger" id="bt-reset" type="button">恢复出厂画面</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>原图备份 <span class="num" id="og-count"></span></h2>
+    <p class="hint" id="og-info">
+      第一次接管熄屏槽前，设备会把原图整批备份到应用目录，清空本地清单后按这份备份重建。
+    </p>
+    <div class="row">
+      <button class="btn" id="og-restore" type="button">恢复原图并清空清单</button>
+      <button class="btn danger" id="og-purge" type="button">彻底清除原图备份</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var state = null;
+  var busy = false;
+  var toastTimer = 0;
+
+  function $(id) { return document.getElementById(id); }
+
+  function toast(msg, isErr) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'show' + (isErr ? ' err' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = ''; }, isErr ? 4200 : 2200);
+  }
+
+  function setBusy(on) {
+    busy = on;
+    refreshDisabled();
+    if (on) { toast('处理中，别关页面…'); }
+  }
+
+  /** 忙时所有按钮/选图入口都禁用；空闲时按设备状态决定哪几个能用。 */
+  function refreshDisabled() {
+    var btns = document.querySelectorAll('button, label.btn');
+    for (var i = 0; i < btns.length; i++) {
+      if (busy) { btns[i].setAttribute('disabled', 'disabled'); }
+      else { btns[i].removeAttribute('disabled'); }
+    }
+    if (busy || !state) { return; }
+    var og = state.originals || {};
+    $('og-restore').setAttribute('disabled', og.backup ? '' : 'disabled');
+    $('og-purge').setAttribute('disabled', og.backup ? '' : 'disabled');
+  }
+
+  function req(method, url, body) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open(method, url, true);
+      x.timeout = 150000;
+      x.onload = function () {
+        var j = null;
+        try { j = JSON.parse(x.responseText); } catch (e) { /* 非 JSON 按状态码判断 */ }
+        if (x.status >= 200 && x.status < 300 && j && j.ok) { resolve(j); return; }
+        reject(new Error((j && j.error) || ('HTTP ' + x.status)));
+      };
+      x.onerror = function () { reject(new Error('网络中断，设备可能已休眠或换了 IP')); };
+      x.ontimeout = function () { reject(new Error('超时：图太大或设备正忙')); };
+      x.send(body || null);
+    });
+  }
+
+  function load() {
+    return req('GET', '/api/state?t=' + Date.now()).then(function (j) {
+      state = j;
+      render();
+    });
+  }
+
+  function fmtBytes(n) {
+    if (!n && n !== 0) { return '—'; }
+    if (n < 1024) { return n + ' B'; }
+    if (n < 1024 * 1024) { return Math.round(n / 1024) + ' KB'; }
+    if (n < 1024 * 1024 * 1024) { return (n / 1048576).toFixed(1) + ' MB'; }
+    return (n / 1073741824).toFixed(2) + ' GB';
+  }
+
+  function ditherLabel(d) {
+    if (d === 'atk') { return '抖动档 Atkinson'; }
+    if (d === 'off') { return '抖动档 关（只量化）'; }
+    return '抖动档 FS';
+  }
+
+  function render() {
+    if (!state) { return; }
+    var host = state.ip ? 'http://' + state.ip + ':' + state.port + '/' : location.origin + '/';
+    $('addr').textContent = '设备地址：' + host + '（同一 Wi-Fi 下可收藏这个地址）';
+
+    $('chip-dither').textContent = ditherLabel(state.dither);
+    $('chip-slots').textContent = '熄屏槽 ' + state.slots + ' 个';
+    var free = state.free || 0;
+    $('chip-free').textContent = '剩余 ' + fmtBytes(free);
+    $('chip-free').className = 'chip' + (free && free < 300 * 1024 * 1024 ? ' warn' : '');
+
+    // 熄屏清单
+    var list = $('sb-list');
+    list.innerHTML = '';
+    var items = state.standby || [];
+    $('sb-count').textContent = items.length ? items.length + ' 张' : '';
+    $('sb-empty').className = items.length ? 'empty hidden' : 'empty';
+    for (var i = 0; i < items.length; i++) {
+      list.appendChild(itemCard(items[i], i));
+    }
+
+    // 关机
+    var sd = state.shutdown || {};
+    $('sd-preview').src = sd.set ? sd.thumb : '';
+    $('sd-preview').className = sd.set ? 'preview' : 'preview hidden';
+    $('sd-info').textContent = sd.set
+      ? '已设覆盖图（' + fmtBytes(sd.bytes) + '），关机时显示这张。'
+      : '没有覆盖图，关机走厂商默认画面。';
+
+    // 开机
+    var bt = state.boot || {};
+    $('bt-preview').src = bt.set ? bt.thumb : '';
+    $('bt-preview').className = bt.set ? 'preview' : 'preview hidden';
+    $('bt-info').textContent = bt.set
+      ? '已设开机图（' + fmtBytes(bt.bytes) + '），重启后显示这张。出厂备份：' + (state.factory ? '有' : '无') + '。'
+      : '没有覆盖图，开机走厂商默认画面。出厂备份：' + (state.factory ? '有' : '无') + '。';
+
+    // 原图
+    var og = state.originals || {};
+    $('og-count').textContent = og.backup ? (og.count + ' 张') : (og.purged ? '已彻底清除' : '未备份');
+    if (og.purged) {
+      $('og-info').textContent = '原图备份已被彻底清除，清空本地清单后熄屏会走厂商内置图。';
+    } else if (og.backup) {
+      $('og-info').textContent = '已备份 ' + og.count + ' 张原图。清空本地清单或恢复原图时按这份重建。';
+    } else {
+      $('og-info').textContent = '还没接管过熄屏槽，原图备份会在第一次上传时建立。';
+    }
+    refreshDisabled();
+  }
+
+  function itemCard(it, idx) {
+    var box = document.createElement('div');
+    box.className = 'item';
+    var img = document.createElement('img');
+    img.className = 'thumb';
+    img.alt = it.name || '';
+    img.src = it.thumb;
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    var name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = (idx + 1) + '. ' + (it.name || '未命名');
+    var del = document.createElement('button');
+    del.className = 'del';
+    del.type = 'button';
+    del.textContent = '删除';
+    del.onclick = function () {
+      if (!confirm('删除这张熄屏图？')) { return; }
+      run(req('POST', '/api/standby/delete?id=' + encodeURIComponent(it.id)), '已删除');
+    };
+    meta.appendChild(name);
+    meta.appendChild(del);
+    box.appendChild(img);
+    box.appendChild(meta);
+    return box;
+  }
+
+  function run(promise, okMsg) {
+    setBusy(true);
+    return promise.then(function () {
+      return load();
+    }).then(function () {
+      setBusy(false);
+      if (okMsg) { toast(okMsg); }
+    }).catch(function (e) {
+      setBusy(false);
+      toast(e.message || String(e), true);
+    });
+  }
+
+  function uploadFiles(files, urlFor, doneMsg) {
+    if (!files || !files.length) { return; }
+    var list = [];
+    for (var i = 0; i < files.length; i++) { list.push(files[i]); }
+    setBusy(true);
+    var chain = Promise.resolve();
+    list.forEach(function (f, i) {
+      chain = chain.then(function () {
+        if (i > 0) { toast('上传中 ' + (i + 1) + '/' + list.length + ' …'); }
+        return req('POST', urlFor(f), f);
+      });
+    });
+    chain.then(function () {
+      return load();
+    }).then(function () {
+      setBusy(false);
+      toast(doneMsg.replace('%d', String(list.length)));
+    }).catch(function (e) {
+      setBusy(false);
+      toast(e.message || String(e), true);
+      load().catch(function () {});
+    });
+  }
+
+  $('sb-file').onchange = function () {
+    // 必须先拷成真数组：files 是跟着 input 走的 live 对象，下面 value='' 会把它一起清空
+    var files = Array.prototype.slice.call(this.files);
+    this.value = '';
+    uploadFiles(files, function (f) {
+      return '/api/standby?name=' + encodeURIComponent(f.name || '');
+    }, '已上传 %d 张，熄屏图已更新');
+  };
+
+  $('sd-file').onchange = function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (!f) { return; }
+    run(req('POST', '/api/shutdown', f), '关机画面已更新');
+  };
+
+  $('bt-file').onchange = function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (!f) { return; }
+    if (!confirm('写入开机图会改动系统裸区，需要 root 授权，重启后生效。确定写入这张？')) {
+      return;
+    }
+    run(req('POST', '/api/boot', f), '开机图已写入，重启后生效');
+  };
+
+  $('sb-rerender').onclick = function () {
+    run(req('POST', '/api/standby/rerender'), '已按当前抖动档重新渲染');
+  };
+
+  $('sb-clear').onclick = function () {
+    if (!confirm('清空本地熄屏图？熄屏轮播会回到设备原图。')) { return; }
+    run(req('POST', '/api/standby/clear'), '已清空，熄屏回原图');
+  };
+
+  $('sd-reset').onclick = function () {
+    if (!confirm('删掉关机覆盖图，恢复厂商默认画面？')) { return; }
+    run(req('POST', '/api/shutdown/reset'), '已恢复默认关机画面');
+  };
+
+  $('bt-reset').onclick = function () {
+    if (!confirm('用出厂备份覆盖开机图？需要 root，重启后生效。')) { return; }
+    run(req('POST', '/api/boot/reset'), '已恢复出厂开机图');
+  };
+
+  $('og-restore').onclick = function () {
+    if (!confirm('清空本地熄屏清单，并按备份重建原图槽？')) { return; }
+    run(req('POST', '/api/originals/restore'), '已恢复原图');
+  };
+
+  $('og-purge').onclick = function () {
+    if (!confirm('彻底清除原图备份？清除后设备不再保留原图，之后清空清单会直接露出厂商内置图。')) {
+      return;
+    }
+    run(req('POST', '/api/originals/purge'), '原图备份已彻底清除');
+  };
+
+  load().catch(function (e) {
+    $('addr').textContent = '读不到设备状态：' + (e.message || e);
+    toast('打开失败：先点亮设备屏幕再试', true);
+  });
+})();
+</script>
+</body>
+</html>

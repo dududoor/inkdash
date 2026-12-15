@@ -1,0 +1,24 @@
+# 构建产物与随包工具链（体积大 / 可再下载，不进库）
+toolchain/
+platform-tools/
+runtime/node.exe
+runtime/logs/
+app/build/
+
+# 开发期运行时状态：KV 桩、快照、日志（含内网地址与个人数据源清单）
+worker/.dev/
+
+# 现场调试产物：设备固件 dump、系统提取件、探测结果、临时截图
+artifacts/
+results/
+work/
+/*.png
+
+# 口令文件（README 提到的本地 admin token 放这，绝不入库）
+runtime/admin-token.txt
+*.token
+.env
+
+# 杂项
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,16 @@
+{
+  "name": "jdread-screen-worker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "JDRead1 墨水屏信息大屏的 Cloudflare Worker 聚合服务 + 配置后台",
+  "scripts": {
+    "test": "node test/solar.test.mjs && node test/lunar.test.mjs && node test/content.test.mjs && node test/news.test.mjs && node test/douban.test.mjs && node test/qr.test.mjs && node test/quota.test.mjs && node test/calcache.test.mjs && node test/watchdog.test.mjs && node test/screen.test.mjs && node test/worker.test.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "kv": "wrangler kv namespace create DB"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
