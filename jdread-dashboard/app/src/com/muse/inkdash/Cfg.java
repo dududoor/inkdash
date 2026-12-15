@@ -16,8 +16,12 @@ import java.io.InputStream;
 public final class Cfg {
     private static final String TAG = "inkdash-cfg";
 
-    /** 随包默认值指向局域网 dev-server；上线后由 adb broadcast SET_URL 覆盖。 */
-    private static final String DEFAULT_URL = "http://192.0.2.10:8787/screen.json";
+    /**
+     * 随包默认值是电脑自己开"移动热点"时 Windows 固定分给热点网卡的地址：
+     * 换城市、换运营商、换路由器都不变，新装设备不用先跑 adb 就能找到后台。
+     * 局域网 DHCP 地址（10.1.1.x 那种）写进包里必然过期，所以不作默认值。
+     */
+    private static final String DEFAULT_URL = "http://192.168.137.1:8787/screen.json";
 
     private static final String K_URL = "url";
     private static final String K_HASH = "contentHash";
@@ -55,6 +59,20 @@ public final class Cfg {
             s = DEFAULT_URL;
         }
         return s;
+    }
+
+    /**
+     * 本机后台的探测顺序：上次同步成功的地址 → 随包的热点地址。
+     * 这里排出来的只是先后，不代表能用：url() 只要 prefs 有值就永远返回它，
+     * 换到别的网段后那条会一直指向死地址，所以必须由调用方逐个探、探通再把赢家写回 url()，
+     * 图片用的 baseUrl() 才会跟着走。
+     */
+    public String[] localCandidates() {
+        String primary = url();
+        if (DEFAULT_URL.equals(primary)) {
+            return new String[] { primary };
+        }
+        return new String[] { primary, DEFAULT_URL };
     }
 
     /** 主机:端口，用来把 worker 的相对图片路径拼成绝对地址。 */

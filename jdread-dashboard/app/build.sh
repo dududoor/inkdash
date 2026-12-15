@@ -8,6 +8,8 @@ ROOT="$(cd "$HERE/.." && pwd)"
 TC="$ROOT/toolchain"
 BT="$TC/build-tools"
 JDK="$TC/jdk-17.0.20.1+1"
+# 版本号目录会随重装工具链变化，落空时用 Qoder 工具链目录里那份
+[ -x "$JDK/bin/javac.exe" ] || JDK="$HOME/.qoder-cn/tools/jdk-17"
 PLATFORM="$TC/android-4.4.2"
 ANDROID_JAR="$PLATFORM/android.jar"
 OUT="$HERE/build"

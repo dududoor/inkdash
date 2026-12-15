@@ -37,6 +37,10 @@ public class MainActivity extends Activity {
     // 本机重新起来最多等 15 分钟（手动同步会立刻重探）。
     private static final int LOCAL_SKIP_AFTER = 2;
     private static final long LOCAL_RETRY_MS = 15 * 60 * 1000L;
+    // 死地址的代价全在连接阶段，所以只收紧连接超时：本机 screen.json 实测 9~15ms 返回，
+    // 1.5 秒连不上就是网段不对。读超时仍留 20 秒（跟 Api 默认一致），因为 worker 可能当场重算快照。
+    private static final int LOCAL_PROBE_CONNECT_MS = 1500;
+    private static final int LOCAL_PROBE_READ_MS = 20000;
     // 2MB 的 dd 正常只要几秒；给到 2 分钟是为了扛 KingRoot 弹窗，再长就该强杀了
     private static final long SU_WAIT_MS = 120000L;
 
@@ -418,11 +422,10 @@ public class MainActivity extends Activity {
         }
         fetching = true;
         lastPollAt = System.currentTimeMillis();
-        final String url = withDevice(cfg.url());
         Thread t = new Thread(new Runnable() {
             public void run() {
                 try {
-                    runPoll(url, fromUser);
+                    runPoll(fromUser);
                 } catch (Exception e) {
                     // 兜不住就静默死掉：fetching 永远为 true，设备从此不再同步，只能重启进程
                     Log.w(TAG, "同步线程异常，本轮按失败收尾：" + e);
@@ -446,17 +449,35 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void runPoll(String url, final boolean fromUser) {
+    private void runPoll(final boolean fromUser) {
         long t0 = System.currentTimeMillis();
         // 本机永远是控制面：图片指令、云端开关、扫码地址都只从这一份里读。
         // 但本机后台停着的时候每轮都白等一次连接超时，所以连续失败后先歇一会儿再探。
         final boolean localDue = fromUser || System.currentTimeMillis() >= localDownUntil;
-        final String localBody = localDue ? Api.getText(url) : null;
+        String localBody = null;
+        String localHit = null;
+        if (localDue) {
+            // 换过网络以后 prefs 里那条会一直指向旧网段，所以逐个候选探，探通用赢家覆盖 prefs：
+            // baseUrl() 是从 url() 推的，覆盖之后单向历那些相对路径才跟着搬到新地址。
+            String[] cands = cfg.localCandidates();
+            for (String cand : cands) {
+                String body = Api.getText(withDevice(cand), LOCAL_PROBE_CONNECT_MS, LOCAL_PROBE_READ_MS);
+                if (screenOf(body) != null) {
+                    localBody = body;
+                    localHit = cand;
+                    break;
+                }
+            }
+        }
         JSONObject localScreen = screenOf(localBody);
         if (localDue) {
             if (localScreen != null) {
                 localFails = 0;
                 localDownUntil = 0;
+                if (!localHit.equals(cfg.url())) {
+                    Log.i(TAG, "本机后台地址改用 " + localHit);
+                    cfg.setUrl(localHit);
+                }
             } else if (++localFails >= LOCAL_SKIP_AFTER) {
                 localDownUntil = System.currentTimeMillis() + LOCAL_RETRY_MS;
                 Log.w(TAG, "本机连续 " + localFails + " 轮不可达，先跳过本机 "
