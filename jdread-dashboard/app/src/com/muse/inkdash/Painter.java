@@ -1101,14 +1101,20 @@ public final class Painter {
         }
 
         int yTop = c1.bottom - 6 - RULE - yearH;
-        colHead(c, "年度进度", c1.left, yTop, c1.right);
         JSONObject y = band.optJSONObject("year");
+        // 后端在元旦到元宵之间会把这一带换成「农历新年进度」，标题和文字都在 year 里下发
+        String yLabel = y == null ? "年度进度" : y.optString("label", "年度进度");
+        colHead(c, yLabel, c1.left, yTop, c1.right);
         double pct = y == null ? 0 : y.optDouble("pct", 0);
         body.setTextSize(18);
         bold(false);
         body.setColor(MID);
-        c.drawText(y == null ? "无数据" : y.optInt("y") + " 已过 " + y.optInt("doy") + "/" + y.optInt("total") + " 天",
-                c1.left + PAD, yTop + 48, body);
+        // 旧版快照没有 text 字段（云端未升级时会遇到），退回按 doy/total 拼，别留空行
+        String yText = y == null ? "无数据" : y.optString("text", "");
+        if (yText.length() == 0 && y != null) {
+            yText = y.optInt("y") + " 已过 " + y.optInt("doy") + "/" + y.optInt("total") + " 天";
+        }
+        c.drawText(yText, c1.left + PAD, yTop + 48, body);
         bold(true);
         body.setColor(INK);
         float barT = yTop + 54;

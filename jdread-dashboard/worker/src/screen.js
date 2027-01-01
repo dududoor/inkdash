@@ -62,6 +62,49 @@ function dayOfYear(parts) {
   return { doy: Math.round((now - start) / 86400000) + 1, total };
 }
 
+const DAY_MS = 86400000;
+// 正月初一 = 农历 {month:1, day:1}；元宵 = 正月十五。只在 1~3 月找得到，超出这三个月就没意义。
+function lunarDayInYear(y, month, day) {
+  for (let m = 1; m <= 3; m++) {
+    for (let d = 1; d <= 31; d++) {
+      let l;
+      try { l = lunarFor(y, m, d); } catch (e) { continue; }
+      if (l && !l.leap && l.month === month && l.day === day) return { m, d };
+    }
+  }
+  return null;
+}
+// 元旦之后到元宵当天，把「年度进度」换成「农历新年进度」；元宵过后自动回到公历年度进度。
+// 进度条是元旦 0% → 元宵 100% 的一根连续条（不回零、不出负数），文字随所处阶段变：
+// 节前「距春节 N 天」、当天「春节」、节后「正月初X · 第 N 天」。
+function yearProgress(parts) {
+  const yd = dayOfYear(parts);
+  const yearLine = parts.y + ' 已过 ' + yd.doy + '/' + yd.total + ' 天';
+  const base = { y: parts.y, mode: 'year', label: '年度进度', doy: yd.doy, total: yd.total,
+    pct: +(yd.doy / yd.total * 100).toFixed(1), text: yearLine };
+  if (parts.m < 1 || parts.m > 3) return base;
+  const today = Date.UTC(parts.y, parts.m - 1, parts.d);
+  const cny = lunarDayInYear(parts.y, 1, 1);
+  const cap = lunarDayInYear(parts.y, 1, 15);
+  if (!cny || !cap) return base;
+  const jan1Ms = Date.UTC(parts.y, 0, 1);
+  const cnyMs = Date.UTC(parts.y, cny.m - 1, cny.d);
+  const capMs = Date.UTC(parts.y, cap.m - 1, cap.d);
+  if (today > capMs) return base;
+  const toCny = Math.round((cnyMs - today) / DAY_MS);
+  const sinceCny = Math.round((today - cnyMs) / DAY_MS);
+  let text;
+  if (toCny > 0) {
+    text = '距春节 ' + toCny + ' 天';
+  } else {
+    const l = lunarFor(parts.y, parts.m, parts.d);
+    text = sinceCny === 0 ? '春节 · 正月初一' : '农历' + (l ? l.text : '') + ' · 第 ' + (sinceCny + 1) + ' 天';
+  }
+  return { y: parts.y, mode: 'lunar', label: '农历新年进度',
+    pct: +(((today - jan1Ms) / (capMs - jan1Ms)) * 100).toFixed(1),
+    toCny: toCny > 0 ? toCny : 0, sinceCny: sinceCny > 0 ? sinceCny : 0, text };
+}
+
 function countdownDays(dateStr, parts) {
   const t = Date.parse(dateStr + 'T00:00:00+08:00');
   if (isNaN(t)) return null;
@@ -315,7 +358,7 @@ export async function buildScreen(config, nowMs, prevSnapshot, base, qweather) {
           countdowns: config.countdowns
             .map(c => ({ label: c.label, days: countdownDays(c.date, parts) }))
             .filter(c => c.days !== null && c.days >= 0),
-          year: { y: parts.y, doy: yd.doy, total: yd.total, pct: +(yd.doy / yd.total * 100).toFixed(1) },
+          year: yearProgress(parts),
           // 只发项目定义；勾没勾是设备本地的事，服务端一概不知道，也就不会把这一带刷脏
           habits: config.habits,
           qr: code ? { label: config.qr.label || '配置后台', url: backUrl, size: code.size, rows: code.rows } : null

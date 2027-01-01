@@ -1049,7 +1049,7 @@ function htmlFor(b, screen) {
     s = '<div class="mid"><div class="c"><div class="h">倒计时</div>';
     (b.countdowns || []).forEach(function (c) { s += '<div class="ln"><span>' + esc(c.label) + '</span><b>' + c.days + ' 天</b></div>'; });
     var yr = b.year || {};
-    s += '<div class="yr"><div class="h">年度进度</div><div style="font-size:16px;line-height:1.3">' + esc(yr.y || '') + ' 已过 ' + (yr.doy || 0) + '/' + (yr.total || 0) + ' 天</div>' +
+    s += '<div class="yr"><div class="h">' + esc(yr.label || '年度进度') + '</div><div style="font-size:16px;line-height:1.3">' + esc(yr.text || (yr.y || '') + ' 已过 ' + (yr.doy || 0) + '/' + (yr.total || 0) + ' 天') + '</div>' +
       '<div class="pbar"><i style="width:' + (yr.pct || 0) + '%"></i></div><div class="mini">' + (yr.pct || 0) + '%</div></div></div>';
     s += '<div class="c"><div class="h">健康 / 打卡</div>';
     (b.habits || []).forEach(function (h) {
