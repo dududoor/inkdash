@@ -182,6 +182,26 @@ function autoCountdowns(parts, dk, termsThisYear) {
   return out.slice(0, 4);
 }
 
+// 用户自填的排最前（首行优先，保持用户顺序），不足 limit 条用系统推算的按临近顺序补满，按标签去重。
+// 这样"用户设了自定义倒数日"仍首行显示，剩下的空位由系统补齐，不会空一块。
+function mergeCountdowns(userList, autoList, limit) {
+  const out = [];
+  const seen = new Set();
+  const addAll = (arr, byDays) => {
+    let src = arr;
+    if (byDays) src = arr.slice().sort((a, b) => a.days - b.days);
+    for (const c of src) {
+      if (out.length >= limit) break;
+      if (seen.has(c.label)) continue;
+      seen.add(c.label);
+      out.push(c);
+    }
+  };
+  addAll(userList, false);
+  addAll(autoList, true);
+  return out;
+}
+
 // 后台地址：优先用户手填，其次"最近一次拉到这份快照的那个 origin"。
 // 设备连的是内网 dev 服务器还是 workers.dev，扫出来的码就跟着走，不用两处各配一遍。
 function adminUrl(config, base) {
@@ -425,8 +445,8 @@ export async function buildScreen(config, nowMs, prevSnapshot, base, qweather) {
           .filter(c => c.days !== null && c.days >= 0);
         return {
           id, type: 'mid',
-          // 用户一条未过期的倒数日都没留时，补几条系统推算的，别让左列空着
-          countdowns: userCds.length ? userCds : autoCountdowns(parts, dk, terms),
+          // 自填的排最前（首行优先），不足 4 条就用系统推算的补满，绝不空着
+          countdowns: mergeCountdowns(userCds, autoCountdowns(parts, dk, terms), 4),
           year: yearProgress(parts),
           // 只发项目定义；勾没勾是设备本地的事，服务端一概不知道，也就不会把这一带刷脏
           habits: config.habits,

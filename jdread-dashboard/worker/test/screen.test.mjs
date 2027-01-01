@@ -337,7 +337,7 @@ ok(s6.bands[0].items.length > newsBand.items.length, '版面变高时自动把�
   ok(footOff.lines.some(l => l.indexOf('额度 示意 3') >= 0), '底栏写「额度 示意 3」而非"未启用"：' + footOff.lines.join(' | '));
 }
 
-// —— 倒计时兜底：用户没留任何未过期倒数日（空 / 全过期）时，左列补系统推算的，不空着
+// —— 倒计时兜底：用户倒数日不足时，左列用系统推算的补满 4 条，用户自填的排最前（首行优先）
 {
   for (const [tag, list] of [
     ['空倒计时', []],
@@ -346,16 +346,19 @@ ok(s6.bands[0].items.length > newsBand.items.length, '版面变高时自动把�
     const c = normalize(Object.assign({}, DEFAULT_CONFIG, { countdowns: list }));
     const s = await buildScreen(c, NOW, null, BASE);
     const m = s.bands.find(b => b.type === 'mid');
-    ok(Array.isArray(m.countdowns) && m.countdowns.length > 0, tag + '：mid 自动补出倒数日，实际 ' + (m.countdowns || []).length);
+    ok(Array.isArray(m.countdowns) && m.countdowns.length === 4, tag + '：mid 补满 4 条，实际 ' + (m.countdowns || []).length);
     ok(m.countdowns.every(x => x.days >= 0), tag + '：补出的倒数日都未过期');
     ok(m.countdowns.every(x => x.label && /^\d{4}-\d{2}-\d{2}$/.test(x.date)), tag + '：补出的条目有标签和日期');
   }
-  // 用户自己填了未过期的，就用用户的，不被自动补顶掉
+  // 用户只填了 1 条未过期的：它排最前（首行），其余用系统推算的补满到 4 条
   const c2 = normalize(Object.assign({}, DEFAULT_CONFIG, { countdowns: [{ label: '自定义', date: '2026-12-25' }] }));
   const s2 = await buildScreen(c2, NOW, null, BASE);
   const m2 = s2.bands.find(b => b.type === 'mid');
-  ok(m2.countdowns.length === 1 && m2.countdowns[0].label === '自定义', '用户自填优先，不自动补：' + JSON.stringify(m2.countdowns));
+  ok(m2.countdowns.length === 4, '用户 1 条 → 补满到 4 条，实际 ' + m2.countdowns.length);
+  ok(m2.countdowns[0].label === '自定义', '用户自填排首行，实际首行 ' + m2.countdowns[0].label);
+  ok(new Set(m2.countdowns.map(x => x.label)).size === 4, '4 条标签不重复：' + m2.countdowns.map(x => x.label).join(','));
 }
+
 
 
 // —— 豆瓣热评行数调大要当天生效（2026-10-31 用户实测：2 改成 4 后屏上还是 2 条）
