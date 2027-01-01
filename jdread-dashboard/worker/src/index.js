@@ -5,7 +5,7 @@ import { normalize, mask, DEFAULT_CONFIG } from './config.js';
 import { buildScreen, patchImageLocks } from './screen.js';
 import { fetchText, parseFeed, fetchWeatherAny, probeCalendar, qweatherConfig } from './collect.js';
 import { collectQuota, renderTpl, probeQuota } from './quota.js';
-import { prefetchCalendar, listRealDays, getCalBytes, auditCalendar, calWarnOf, calMeta, calVers, putCalOverride, delCalDay, calDays, dkAdd } from './calcache.js';
+import { prefetchCalendar, listRealDays, getCalBytes, auditCalendar, calWarnOf, calMeta, calVers, putCalOverride, delCalDay, calDays, dkAdd, forceNextBatch } from './calcache.js';
 import { fetchDouban } from './douban.js';
 import { cnDateParts } from './solar.js';
 import { fnv1a } from './seed.js';
@@ -559,6 +559,26 @@ async function handle(request, env, ctx) {
         days: await calDays(env, dkAdd(parts.key, -3), 3 + rows + 1),
         warn: await calWarnOf(env, parts.key),
         meta: await calMeta(env)
+      });
+    }
+
+    if (path === '/api/cal/force' && request.method === 'POST') {
+      // 后台"强制补图"：清掉 nextBatch（跨月 24h 重试、或已排好的 everyDays 间隔），
+      // 立刻跑一轮预取把未来整月补进来，再重建快照，让后台/设备当场看到新清单。
+      const cfg = await loadConfig(env);
+      const cleared = await forceNextBatch(env);
+      const parts = cnDateParts(Date.now());
+      const r = await prefetchCalendar(env, {
+        today: parts.key,
+        template: cfg.lock.calendarTmpl,
+        ahead: cfg.lock.calAhead,
+        everyDays: cfg.lock.calEveryDays
+      });
+      const screen = await rebuild(env, cfg, 'cal-force', url.origin);
+      return json({
+        ok: !r.failed, cleared: cleared.cleared, prevNextBatch: cleared.prev || 0,
+        days: (r.days || []).length, frontier: r.frontier || 0, misses: r.misses || 0,
+        err: r.err || '', hash: screen.contentHash
       });
     }
 

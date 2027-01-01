@@ -765,6 +765,22 @@ function loadCalBox(box) {
       + (mt.misses ? '（中间漏放 ' + mt.misses + ' 天）' : '')
       + ' · 下一次复核 ' + fmtTs(mt.nextBatch)
       + (mt.failed ? ' · 上一批取图失败：' + (mt.err || '') : '')));
+    var fb = mkBtn();
+    fb.textContent = '强制补图';
+    fb.style.margin = '4px 0';
+    fb.onclick = function () {
+      if (!window.confirm('清掉下一批复核排期，立刻抓一批未来整月真图并重建？源站已放出的会一次补齐。')) return;
+      fb.disabled = true;
+      toast('补图中…（源站整月，约 10–30 秒）');
+      postCal('/api/cal/force', {})
+        .then(function (r) {
+          toast('已补 ' + (r.days || 0) + ' 天 · 源站已放到 ' + (r.frontier || '—')
+            + (r.misses ? '（漏放 ' + r.misses + ' 天）' : '') + (r.err ? ' · ' + r.err : ''));
+          loadCalBox(box);
+        })
+        .catch(function (e) { fb.disabled = false; toast('补图失败：' + ((e && e.message) || e), true); });
+    };
+    box.appendChild(fb);
     (m.days || []).forEach(function (d) {
       if (!d || !d.dk) return;
       var row = document.createElement('div');

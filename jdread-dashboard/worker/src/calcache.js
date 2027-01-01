@@ -512,6 +512,21 @@ function todayDk() {
   return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
 }
 
+// 清掉下一批的排期，让紧接着的一次预取不再被 nextBatch 挡住。
+// nextBatch 太大有两种来路：正常排的 everyDays 间隔，或撞 404 前沿后排的 24h 重试。
+// 源站按月整批放图，跨月那天的 24h 重试会正好错过放图，云端像"只缓到月初"卡一整天；
+// 后台"强制补图"先调这个把排期挪到当下，再触发一轮 cron 就能立刻补整月。
+// 不清 realDays / hashes：预取已存成真图的那天仍零请求，这里只是松开"再等一天"的闸门。
+export async function forceNextBatch(env) {
+  const meta = await readMeta(env);
+  if (!meta) return { cleared: false, reason: 'no-meta' };
+  const nowSec = Math.floor(Date.now() / 1000);
+  const prev = Number(meta.nextBatch) || 0;
+  meta.nextBatch = nowSec - 60;
+  await writeMeta(env, meta);
+  return { cleared: true, prev: prev };
+}
+
 // 给后台看一眼批次节奏（下一次真发请求的时间、上次是不是失败）；不敲上游。
 export async function calMeta(env) {
   const meta = (await readMeta(env)) || {};
