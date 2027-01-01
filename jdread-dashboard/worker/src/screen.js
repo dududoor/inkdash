@@ -1,7 +1,7 @@
 // 组装 screen.json —— 设备端唯一的输入。
 // 每条 band 都带绝对 rect + 渲染所需的全部数据；设备端不做业务判断，只画。
 
-import { fnv1a } from './seed.js';
+import { fnv1a, rngOf } from './seed.js';
 import { CANVAS, HOT_SUB_W, computeLayout } from './layout.js';
 import { solarTermsForYear, fixedHoliday, cnDateParts } from './solar.js';
 import { lunarText as lunarTextOf, lunarFor } from './lunar.js';
@@ -128,6 +128,58 @@ function nextTerm(dk, parts, termsThisYear) {
   const target = Date.UTC(+String(e.key).slice(0, 4), +String(e.key).slice(4, 6) - 1, +String(e.key).slice(6, 8));
   const today = Date.UTC(parts.y, parts.m - 1, parts.d);
   return { name: e.name, days: Math.round((target - today) / 86400000) };
+}
+
+// —— 倒计时兜底 ——
+// 用户没留下任何"还没过"的倒数日时（为空、或填的全是已过去的日子），屏幕左列会整块空掉。
+// 这里按本地能确定性推出的日子补 4 条，和用户自己填的格式一致（label+绝对日期），
+// 到那天之前一直显示，而不是空一块。顺序：最近节气 → 元旦 → 春节 → 情人节 → 双十一，
+// 去掉已过与重复的（如春节撞情人节就顺延），保证年年都有、永远补得满。
+function toYmd(y, m, d) {
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+function nextFixedYmd(parts, mm, dd) {
+  const today = Date.UTC(parts.y, parts.m - 1, parts.d);
+  const at = (y) => {
+    const ymd = toYmd(y, mm, dd);
+    const t = Date.parse(ymd + 'T00:00:00+08:00');
+    return isNaN(t) ? null : { ymd, ms: t };
+  };
+  const a = at(parts.y);
+  if (a && a.ms >= today) return a.ymd;
+  const b = at(parts.y + 1);
+  return b ? b.ymd : (a ? a.ymd : '');
+}
+function autoCountdowns(parts, dk, termsThisYear) {
+  const out = [];
+  const seen = new Set();
+  const todayMs = Date.UTC(parts.y, parts.m - 1, parts.d);
+  const push = (label, ymd) => {
+    if (!ymd || seen.has(ymd)) return;
+    const t = Date.parse(ymd + 'T00:00:00+08:00');
+    if (isNaN(t) || t < todayMs) return;
+    seen.add(ymd);
+    out.push({ label, date: ymd, days: Math.round((t - todayMs) / 86400000) });
+  };
+  // 最近的节气：nextTerm 已跨年取过，但它只回天数，这里把天数还原成日期
+  const nt = nextTerm(dk, parts, termsThisYear);
+  if (nt) {
+    const dt = new Date(todayMs + nt.days * 86400000);
+    push(nt.name, toYmd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()));
+  }
+  push('元旦', nextFixedYmd(parts, 1, 1));
+  // 春节：找今年或明年第一个还没到的正月初一
+  for (let y = parts.y; y <= parts.y + 1; y++) {
+    const l = lunarDayInYear(y, 1, 1);
+    if (!l) continue;
+    const ymd = toYmd(y, l.m, l.d);
+    const t = Date.parse(ymd + 'T00:00:00+08:00');
+    if (!isNaN(t) && t >= todayMs) { push('春节', ymd); break; }
+  }
+  push('情人节', nextFixedYmd(parts, 2, 14));
+  push('双十一', nextFixedYmd(parts, 11, 11));
+  out.sort((a, b) => a.days - b.days);
+  return out.slice(0, 4);
 }
 
 // 后台地址：优先用户手填，其次"最近一次拉到这份快照的那个 origin"。
@@ -320,18 +372,33 @@ export async function buildScreen(config, nowMs, prevSnapshot, base, qweather) {
         weekday: WK_FULL[parts.wk], lunar: lunarDisp,
         jieqi: jieqi || '', festival: holiday || '', place: config.location.name, wx: wxView
       };
-      // 池子空了（服务被全关或全删）就不留空带：78px 的空"额度看板"没有任何信息，
-      // 还会让新闻带按"看板在"封顶 10 条 —— 关掉看板的意图正好落空。
-      case 'quota': if (!rot.pool.length) return null; return {
-        id, type: 'flapboard',
-        // 设备端按绝对时间槽自己翻，服务端不参与；但 used/pct 是每轮实采的，
-        // 数值变了这一带就该脏 —— 额度板的存在意义就是让它变
-        rotate: { visible: rot.visible, everyMin: rot.everyMin },
-        rows: rot.pool.map(r => ({
-          id: r.id, name: r.name, unit: r.unit, used: r.used, total: r.total, left: r.left, pct: r.pct,
-          resetAt: r.resetAt, low: r.pct <= 15, err: r.err || '', stale: !!r.stale
-        }))
-      };
+      // 池子空了（服务被全关或全删）不再留空带、也不隐藏：补 3 条示意板块顶上，
+      // 让「版面开关」成为唯一的可见开关——开=一定看得到（没配就给样品），关=一定看不到。
+      case 'quota': {
+        let pool = rot.pool;
+        let visible = rot.visible;
+        if (!pool.length) {
+          const rnd = rngOf('demo-pool-' + dk);
+          pool = ['示意 A', '示意 B', '示意 C'].map((name, i) => {
+            const total = 100 + Math.round(rnd() * 9) * 100;
+            const used = Math.round(total * (0.05 + rnd() * 0.9));
+            const left = Math.max(0, total - used);
+            return { id: 'demo' + i, name, unit: 'Cr', used, total, left,
+              pct: total > 0 ? Math.round(left / total * 100) : 0, resetAt: '每月1日', err: '', stale: false };
+          });
+          visible = Math.min(3, pool.length);
+        }
+        return {
+          id, type: 'flapboard',
+          // 设备端按绝对时间槽自己翻，服务端不参与；但 used/pct 是每轮实采的，
+          // 数值变了这一带就该脏 —— 额度板的存在意义就是让它变
+          rotate: { visible, everyMin: rot.everyMin },
+          rows: pool.map(r => ({
+            id: r.id, name: r.name, unit: r.unit, used: r.used, total: r.total, left: r.left, pct: r.pct,
+            resetAt: r.resetAt, low: r.pct <= 15, err: r.err || '', stale: !!r.stale
+          }))
+        };
+      }
       case 'news': return {
         id, type: 'newslist', flex: 1,
         // items 是"至少这么多"，fillers 是版面有余时自动补进来的候补
@@ -353,11 +420,13 @@ export async function buildScreen(config, nowMs, prevSnapshot, base, qweather) {
       case 'mid': {
         const backUrl = adminUrl(config, base);
         const code = config.qr.on && backUrl ? qrOf(backUrl) : null;
+        const userCds = config.countdowns
+          .map(c => ({ label: c.label, days: countdownDays(c.date, parts) }))
+          .filter(c => c.days !== null && c.days >= 0);
         return {
           id, type: 'mid',
-          countdowns: config.countdowns
-            .map(c => ({ label: c.label, days: countdownDays(c.date, parts) }))
-            .filter(c => c.days !== null && c.days >= 0),
+          // 用户一条未过期的倒数日都没留时，补几条系统推算的，别让左列空着
+          countdowns: userCds.length ? userCds : autoCountdowns(parts, dk, terms),
           year: yearProgress(parts),
           // 只发项目定义；勾没勾是设备本地的事，服务端一概不知道，也就不会把这一带刷脏
           habits: config.habits,
@@ -373,8 +442,8 @@ export async function buildScreen(config, nowMs, prevSnapshot, base, qweather) {
         groups: [
           { title: '同步', lines: ['源 ' + config.sources.length + ' 个',
             '刷新 ' + config.refresh.mode,
-            // 看板被整块隐藏时（池子空）别留"0 个 / 屏上 3"这种自相矛盾的话
-            rot.pool.length ? '额度 ' + rot.pool.length + ' 个 / 屏上 ' + rot.visible : '额度 未启用'] },
+            // 真实服务数 + 屏上几行；一个都没配时额度板显示 3 条示意，别写"未启用"（自相矛盾）
+            rot.pool.length ? '额度 ' + rot.pool.length + ' 个 / 屏上 ' + rot.visible : '额度 示意 3'] },
           { title: '今天', lines: wxFoot ? ['最高 ' + (wxFoot.hi == null ? '—' : wxFoot.hi) + '° 最低 ' + (wxFoot.lo == null ? '—' : wxFoot.lo) + '°',
             // 不写 provider：降级换源会让"当天恒定"的 foot 无端变脏，源的实时状态在底部状态条有。
             // 取 wxFoot（当天锁定的极值）而不是 wx：wx 是每轮实采的，写它会foot 也每轮变脏

@@ -436,9 +436,16 @@ function buildForm() {
     + '一天只打一次豆瓣，当天已有就沿用。片单被限流时这几行会空出来，新闻自动补上，版面不会塌。'));
   f.appendChild(g3);
 
-  var g4 = sec('版面开关', '关掉某块，其余块会自动吃掉空出来的高度');
+  var g4 = sec('版面开关（总开关，优先级最高）', '这里决定整块上不上屏：勾=一定出现，不勾=一定不出现。下面各板块里的 ❌ 只决定“这块里放什么”，不会越过这里。');
   var b4 = g4.querySelector('.bd');
-  [['quota', '额度看板'], ['news', '新闻列表'], ['poem', '诗词/宜忌'], ['mid', '倒计时/打卡/棋'], ['foot', '底部状态灯']].forEach(function (p) {
+  var quotaOn = (CFG.quota || []).filter(function (q) { return q.on; }).length;
+  [
+    ['quota', '额度看板', quotaOn ? ('· 已启用 ' + quotaOn + ' 个服务') : '· 未配服务 → 自动显示 3 条示意'],
+    ['news', '新闻列表', ''],
+    ['poem', '诗词/宜忌', ''],
+    ['mid', '倒计时/打卡/棋', '· 倒计时没设会自动补'],
+    ['foot', '底部状态灯', '']
+  ].forEach(function (p) {
     var lb = document.createElement('label'); lb.className = 'chk';
     var cb = inp('checkbox'); cb.checked = CFG.bands.indexOf(p[0]) >= 0;
     cb.onchange = function () {
@@ -446,15 +453,21 @@ function buildForm() {
       if (cb.checked && i < 0) CFG.bands.push(p[0]);
       if (!cb.checked && i >= 0) CFG.bands.splice(i, 1);
     };
-    lb.appendChild(cb); lb.appendChild(document.createTextNode(p[1])); b4.appendChild(lb);
+    lb.appendChild(cb);
+    lb.appendChild(document.createTextNode(p[1]));
+    if (p[2]) {
+      var s = document.createElement('span');
+      s.style.cssText = 'color:#888;margin-left:6px;font-size:12px';
+      s.textContent = p[2];
+      lb.appendChild(s);
+    }
+    b4.appendChild(lb);
   });
-  // 勾选状态和"屏上到底有没有这块"是两件事：池子里一个服务都没启用时，服务端不出这个带，
-  // 省下的高度自动归新闻。这里说清楚，免得看着勾还亮着以为没生效。
-  if (!CFG.quota.some(function (q) { return q.on; })) {
-    b4.appendChild(mini('「额度轮播池」里没有启用的服务：额度看板会自动隐藏在屏上，高度归新闻列表（勾选状态保留，启用任一服务后自动回来）。'));
-  }
+  // 说明新旧行为差异：板块是总闸，服务勾选只决定内容；服务全关不再隐藏看板，而是补示意。
+  b4.appendChild(mini('示例：额度看板勾着、但「额度轮播池」一个服务都没启用 → 屏上仍会出现额度看板（显示 3 条示意）。想让额度看板整块消失，请取消上面「额度看板」这一勾，而不是去关服务。'));
   b4.appendChild(field('轮换候选句数', bind(inp('number', CFG.poem.picks), 'poem.picks', num)));
-  f.appendChild(g4);
+  // 置顶：版面开关是总闸，先给用户看它，再往下才是各板块的细节。
+  f.insertBefore(g4, f.firstChild);
 
   var g5 = sec('倒计时 / 打卡 / 二维码');
   var b5 = g5.querySelector('.bd');

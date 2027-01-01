@@ -317,21 +317,46 @@ ok(s6.bands[0].items.length > newsBand.items.length, '版面变高时自动把�
   innerCheck(nq, '无额度带');
 }
 
-// —— 服务全被关掉（版面开关还勾着）：不能留一条 0 行的空看板，高度同样要归新闻
-// 2026-10-31 用户实测：8 个服务全取消勾选，屏上仍挂着一块空的"额度看板"，新闻也还卡在 10 条
+// —— 服务全被关掉（版面开关还勾着）：不再留空看板、也不隐藏，改补 3 条示意板。
+// 2027-01-02 起改为：额度板「开=一定看得到（没配服务就给示意），关=一定看不到」，
+// 让版面开关成为唯一可见开关，消除"勾还亮着却没生效"的困惑。
 {
   const offAll = normalize(Object.assign({}, DEFAULT_CONFIG, {
     quota: DEFAULT_CONFIG.quota.map(q => Object.assign({}, q, { on: false }))
   }));
   const sOff = await buildScreen(offAll, NOW, null, BASE);
   geoCheck(sOff, '服务全关');
-  ok(!sOff.bands.some(b => b.type === 'flapboard'), '服务全关时不留空看板');
+  const flapOff = sOff.bands.find(b => b.type === 'flapboard');
+  ok(!!flapOff, '服务全关时额度板仍在（补示意板，不留空）');
+  ok(flapOff && flapOff.rows.length === 3, '补 3 条示意板，实际 ' + (flapOff && flapOff.rows.length));
+  ok(flapOff && flapOff.rotate.visible === 3, '示意板屏上 3 行');
+  ok(flapOff && flapOff.rows.every(r => String(r.id).indexOf('demo') === 0), '示意板行都是 demo 种子');
   const nOff = sOff.bands.find(b => b.type === 'newslist');
-  ok(nOff.items.length > NEWS_MAX_ITEMS, '空看板让出的高度归新闻：' + nOff.items.length + ' 条');
-  ok(nOff.rect[3] > newsWant, '新闻带高度跟着涨：' + nOff.rect[3] + ' > ' + newsWant);
+  ok(nOff.items.length === newsBand.items.length, '看板仍在，新闻条数不因缺服务而变：' + nOff.items.length);
   const footOff = sOff.bands.find(b => b.type === 'lights').groups.find(g => g.title === '同步');
-  ok(footOff.lines.indexOf('额度 未启用') >= 0, '底栏不写"0 个 / 屏上 3"这种自相矛盾的话');
+  ok(footOff.lines.some(l => l.indexOf('额度 示意 3') >= 0), '底栏写「额度 示意 3」而非"未启用"：' + footOff.lines.join(' | '));
 }
+
+// —— 倒计时兜底：用户没留任何未过期倒数日（空 / 全过期）时，左列补系统推算的，不空着
+{
+  for (const [tag, list] of [
+    ['空倒计时', []],
+    ['全是过期日', [{ label: '旧甲', date: '2020-01-01' }, { label: '旧乙', date: '2021-05-05' }]]
+  ]) {
+    const c = normalize(Object.assign({}, DEFAULT_CONFIG, { countdowns: list }));
+    const s = await buildScreen(c, NOW, null, BASE);
+    const m = s.bands.find(b => b.type === 'mid');
+    ok(Array.isArray(m.countdowns) && m.countdowns.length > 0, tag + '：mid 自动补出倒数日，实际 ' + (m.countdowns || []).length);
+    ok(m.countdowns.every(x => x.days >= 0), tag + '：补出的倒数日都未过期');
+    ok(m.countdowns.every(x => x.label && /^\d{4}-\d{2}-\d{2}$/.test(x.date)), tag + '：补出的条目有标签和日期');
+  }
+  // 用户自己填了未过期的，就用用户的，不被自动补顶掉
+  const c2 = normalize(Object.assign({}, DEFAULT_CONFIG, { countdowns: [{ label: '自定义', date: '2026-12-25' }] }));
+  const s2 = await buildScreen(c2, NOW, null, BASE);
+  const m2 = s2.bands.find(b => b.type === 'mid');
+  ok(m2.countdowns.length === 1 && m2.countdowns[0].label === '自定义', '用户自填优先，不自动补：' + JSON.stringify(m2.countdowns));
+}
+
 
 // —— 豆瓣热评行数调大要当天生效（2026-10-31 用户实测：2 改成 4 后屏上还是 2 条）
 // 根因：抓取时按 rows 截断并写进当天快照，"当天已有就复用"导致新行数要等明天
